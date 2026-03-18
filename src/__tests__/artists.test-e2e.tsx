@@ -75,8 +75,8 @@ test('Compilations preset appears only when compilation tracks exist and shows t
   };
 
   vi.spyOn(DatabaseBridge, 'getAllArtists').mockResolvedValue([
-    'Captain_Sleepy',
-    'Desicomix07',
+    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy' },
+    { label: 'Desicomix07', sort_as: 'Desicomix07' },
   ]);
   vi.spyOn(DatabaseBridge, 'hasCompilations').mockResolvedValue(true);
   vi.spyOn(DatabaseBridge, 'getCompilationAlbums').mockResolvedValue([
