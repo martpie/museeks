@@ -17,14 +17,3 @@ overrides:
   vitest@*: 'catalog:'
   # StyleX 0.x supports unplugin 2.x, while TanStack Router requires 3.x.
   '@stylexjs/unplugin>unplugin': 2.3.11
-minimumReleaseAgeExclude:
-  - vite-plus
-  - '@voidzero-dev/*'
-  - oxlint
-  - '@oxlint/*'
-  - tsrs
-  - '@tsrs/*'
-  - oxfmt
-  - '@oxfmt/*'
-  - vitest
-  - '@vitest/*'
