@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
-import type React from 'react';
 import { useMemo } from 'react';
+import type React from 'react';
 
 import type { Track } from '../generated/typings';
 import QueueEmpty from './QueueEmpty';

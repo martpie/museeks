@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
-import type React from 'react';
 import { useId } from 'react';
+import type React from 'react';
 
 type Props = {
   children: React.ReactNode;
