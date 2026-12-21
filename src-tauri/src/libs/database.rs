@@ -35,14 +35,6 @@ pub const SUPPORTED_TRACKS_EXTENSIONS: [&str; 9] = {
 
 pub const SUPPORTED_PLAYLISTS_EXTENSIONS: [&str; 1] = ["m3u"];
 
-/// Get the MIME content type for a supported audio file extension.
-pub fn content_type_for_extension(ext: &str) -> Option<&'static str> {
-    SUPPORTED_AUDIO_FORMATS
-        .iter()
-        .find(|(e, _)| *e == ext)
-        .map(|(_, ct)| *ct)
-}
-
 /** ----------------------------------------------------------------------------
  * Databases
  * exposes databases for tracks and playlists
