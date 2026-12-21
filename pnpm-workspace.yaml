@@ -8,16 +8,23 @@ allowBuilds:
 
 # Vite+ setup
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@latest
-  vite-plus: 0.1.22
-  vitest: npm:@voidzero-dev/vite-plus-test@latest
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+  vitest: 5.1.2
+  '@vitest/browser-playwright': 5.1.2
 overrides:
-  vite: 'catalog:'
-  vitest: 'catalog:'
-peerDependencyRules:
-  allowAny:
-    - vite
-    - vitest
-  allowedVersions:
-    vite: '*'
-    vitest: '*'
+  vite@*: 'catalog:'
+  vitest@*: 'catalog:'
+  # StyleX 0.x supports unplugin 2.x, while TanStack Router requires 3.x.
+  '@stylexjs/unplugin>unplugin': 2.3.11
+minimumReleaseAgeExclude:
+  - vite-plus
+  - '@voidzero-dev/*'
+  - oxlint
+  - '@oxlint/*'
+  - tsrs
+  - '@tsrs/*'
+  - oxfmt
+  - '@oxfmt/*'
+  - vitest
+  - '@vitest/*'
