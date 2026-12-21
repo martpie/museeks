@@ -16,7 +16,5 @@ declare global {
     __MUSEEKS_INITIAL_CONFIG: Config;
     __MUSEEKS_INITIAL_QUEUE: Array<Track> | null;
     __MUSEEKS_PLAYER: PlayerInstance;
-    /** Base URL of the local HTTP server for audio streaming when stream_server is enabled */
-    __MUSEEKS_STREAM_SERVER_URL?: string;
   }
 }
