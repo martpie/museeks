@@ -100,7 +100,7 @@ impl DB {
         );
 
         // Build query and bind all UUIDs twice (once for IN, once for ORDER BY CASE)
-        let mut query = sqlx::query_as::<_, Track>(&sql);
+        let mut query = sqlx::query_as::<_, Track>(sqlx::AssertSqlSafe(sql.as_str()));
 
         for id in track_ids {
             query = query.bind(id); // for IN (...)
@@ -174,7 +174,7 @@ impl DB {
         let placeholders = track_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
         let query = format!("DELETE FROM tracks WHERE id IN ({})", placeholders);
 
-        let mut query_builder = sqlx::query(&query);
+        let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(query.as_str()));
 
         for id in track_ids {
             query_builder = query_builder.bind(id);

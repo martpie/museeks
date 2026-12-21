@@ -60,7 +60,6 @@ pub struct TrackGroup {
  */
 pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
     match Probe::open(path)
-        .map_err(lofty::error::LoftyError::from)
         .and_then(|p| p.options(ParseOptions::new().read_cover_art(false)).read())
     {
         Ok(tagged_file) => {
