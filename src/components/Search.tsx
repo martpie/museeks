@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
-import type React from 'react';
 import { useCallback, useRef } from 'react';
+import type React from 'react';
 import Keybinding from 'react-keybinding-component';
 
 import LibraryAPI from '../api/LibraryAPI';

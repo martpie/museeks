@@ -11,8 +11,8 @@ import {
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
-import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
 import Keybinding from 'react-keybinding-component';
 
 import LibraryAPI from '../api/LibraryAPI';
