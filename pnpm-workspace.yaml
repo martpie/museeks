@@ -2,6 +2,7 @@ minimumReleaseAge: 360
 saveExact: true
 strictPeerDependencies: true
 updateNotifier: false
+verifyDepsBeforeRun: install
 allowBuilds:
   esbuild: true
   simple-git-hooks: true
