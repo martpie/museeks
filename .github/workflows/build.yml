@@ -14,9 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  qa:
-    # For QA (lint, test, etc), Linux is enough
-    # https://github.com/tauri-apps/tauri-action/issues/745#issuecomment-2024998604
+  changes:
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      binaries: ${{ steps.filter.outputs.binaries }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'src-tauri/**'
+              - 'scripts/gen.sh'
+            binaries:
+              - 'src-tauri/**'
+              - '.github/workflows/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+
+  test-frontend:
     runs-on: ubuntu-24.04
 
     steps:
@@ -28,20 +50,20 @@ jobs:
           run-install: true
           cache: true
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Install native dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
-      - name: Install Playwright dependencies
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: vp exec playwright install chromium --with-deps
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: vp exec playwright install-deps chromium
 
       - name: 'Check: Format/Lint/Types'
         run: 'vp check'
@@ -55,11 +77,43 @@ jobs:
       - name: 'Generate translations'
         run: vp run gen:translations
 
-      - name: 'Test: Rust (+ Generate Types)'
-        run: vp run gen:types
+      # Check one of the commands above did not generate any unexpected artifacts
+      - name: Check if git is dirty
+        run: |
+          if [[ -n $(git status --porcelain) ]];
+          then
+            echo "git is dirty, make sure you ran the gen script"
+            git status --porcelain
+            exit 1;
+          fi
 
-      # Check one of the command above did not generate any unexpected artifacts
-      # (like types generation)
+  test-backend:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
+    # For Rust tests and type generation, Linux is enough
+    # https://github.com/tauri-apps/tauri-action/issues/745#issuecomment-2024998604
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: test-backend
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: 'Test: Rust (+ Generate Types)'
+        run: bash scripts/gen.sh
+
+      # Check type generation did not produce uncommitted changes
       - name: Check if git is dirty
         run: |
           if [[ -n $(git status --porcelain) ]];
@@ -73,19 +127,30 @@ jobs:
   # https://docs.github.com/en/free-pro-team@latest/actions/reference/specifications-for-github-hosted-runners
 
   binaries:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.owner.login == github.repository_owner
-
-    needs: qa
+    needs: changes
+    if: >-
+      github.event_name != 'pull_request' ||
+      (
+        github.event.pull_request.head.repo.owner.login == github.repository_owner &&
+        (
+          needs.changes.outputs.binaries == 'true' ||
+          contains(github.event.pull_request.labels.*.name, 'build-binaries')
+        )
+      )
 
     permissions:
       contents: write
+
+    env:
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.event_name == 'pull_request' && 'thin' || 'true' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
 
     strategy:
       fail-fast: false
       matrix:
         platform:
           [
-            macos-14,
+            macos-15,
             windows-latest,
             windows-11-arm,
             ubuntu-24.04,
@@ -105,26 +170,33 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
-          targets: ${{ matrix.platform == 'macos-14' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          # Only install macOS targets on macOS runners (single-arch on PRs, universal on master/releases).
+          targets: ${{ matrix.platform == 'macos-15' && (github.event_name == 'pull_request' && 'aarch64-apple-darwin' || 'aarch64-apple-darwin,x86_64-apple-darwin') || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: binaries-${{ matrix.platform }}-${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
 
       - name: Install native dependencies (ubuntu only)
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Cache Flatpak runtimes (ubuntu only)
+        if: startsWith(matrix.platform, 'ubuntu')
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-${{ matrix.platform }}-gnome-48
 
       - name: Install flatpak dependencies (ubuntu only)
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install -y flathub org.gnome.Platform//48 org.gnome.Sdk//48
-          flatpak install flathub -y org.flatpak.Builder
+          flatpak install --user -y flathub org.gnome.Platform//48 org.gnome.Sdk//48 org.flatpak.Builder
 
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -139,8 +211,8 @@ jobs:
         with:
           tauriScript: vp run tauri
           includeUpdaterJson: false
-          # compile a universal binary for intel + apple sillicon
-          args: ${{ matrix.platform == 'macos-14' && '--target universal-apple-darwin' || '' }}
+          # Build arm64 on PRs for speed (still signs & notarizes); universal binary on master/releases.
+          args: ${{ matrix.platform == 'macos-15' && (github.event_name == 'pull_request' && '--target aarch64-apple-darwin' || '--target universal-apple-darwin') || '' }}
 
       - name: Flatpak Checks
         if: startsWith(matrix.platform, 'ubuntu')
@@ -169,11 +241,11 @@ jobs:
             ${{ github.workspace }}/release/*.flatpak
 
       - uses: actions/upload-artifact@v4
-        if: matrix.platform == 'macos-14'
+        if: matrix.platform == 'macos-15'
         with:
           name: binaries-macos
           path: |
-            ${{ github.workspace }}/src-tauri/target/universal-apple-darwin/release/bundle/**/*.dmg
+            ${{ github.workspace }}/src-tauri/target/*/release/bundle/**/*.dmg
 
       - uses: actions/upload-artifact@v4
         if: matrix.platform == 'windows-latest'
