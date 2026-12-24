@@ -26,7 +26,7 @@ jobs:
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             frontend:
@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: voidzero-dev/setup-vp@v1
         with:
@@ -70,7 +70,7 @@ jobs:
 
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -184,7 +184,7 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: voidzero-dev/setup-vp@v1
         with:
@@ -211,7 +211,7 @@ jobs:
 
       - name: Cache Flatpak runtimes (ubuntu only)
         if: startsWith(matrix.platform, 'ubuntu')
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/share/flatpak
           key: flatpak-${{ matrix.platform }}-gnome-48
@@ -223,7 +223,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//48 org.gnome.Sdk//48 org.flatpak.Builder
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENABLE_CODE_SIGNING: ${{ secrets.APPLE_CERTIFICATE }}
@@ -235,7 +235,7 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
         with:
           tauriScript: vp run tauri
-          includeUpdaterJson: false
+          uploadUpdaterJson: false
           # Build arm64 on PRs for speed (still signs & notarizes); universal binary on master/releases.
           args: ${{ matrix.platform == 'macos-15' && (github.event_name == 'pull_request' && '--target aarch64-apple-darwin' || '--target universal-apple-darwin') || '' }}
 
@@ -245,7 +245,7 @@ jobs:
         run: |
           bash scripts/flatpak.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'ubuntu-24.04'
         with:
           name: binaries-linux
@@ -255,7 +255,7 @@ jobs:
             ${{ github.workspace }}/src-tauri/target/release/bundle/**/*.AppImage
             ${{ github.workspace }}/release/*.flatpak
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'ubuntu-24.04-arm'
         with:
           name: binaries-linux-arm
@@ -265,21 +265,21 @@ jobs:
             ${{ github.workspace }}/src-tauri/target/release/bundle/**/*.AppImage
             ${{ github.workspace }}/release/*.flatpak
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'macos-15'
         with:
           name: binaries-macos
           path: |
             ${{ github.workspace }}/src-tauri/target/*/release/bundle/**/*.dmg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'windows-latest'
         with:
           name: binaries-windows
           path: |
             ${{ github.workspace }}/src-tauri/target/release/bundle/**/*.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'windows-11-arm'
         with:
           name: binaries-windows-arm
