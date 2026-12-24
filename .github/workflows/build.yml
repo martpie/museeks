@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - '**'
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +20,7 @@ jobs:
     permissions:
       pull-requests: read
     outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       binaries: ${{ steps.filter.outputs.binaries }}
     steps:
@@ -27,9 +29,23 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
+            frontend:
+              - 'src/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'vite.config.ts'
+              - 'vitest.config.ts'
+              - 'tsconfig*.json'
+              - 'index.html'
+              - 'lingui.config.ts'
+              - '.node-version'
+              - '.github/workflows/**'
             backend:
               - 'src-tauri/**'
+              - 'src/generated/typings/**'
               - 'scripts/gen.sh'
+              - '.github/workflows/**'
             binaries:
               - 'src-tauri/**'
               - '.github/workflows/**'
@@ -39,6 +55,8 @@ jobs:
               - 'pnpm-workspace.yaml'
 
   test-frontend:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -127,14 +145,21 @@ jobs:
   # https://docs.github.com/en/free-pro-team@latest/actions/reference/specifications-for-github-hosted-runners
 
   binaries:
-    needs: changes
+    needs: [changes, test-frontend, test-backend]
     if: >-
-      github.event_name != 'pull_request' ||
+      always() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') &&
+      (needs.test-backend.result == 'success' || needs.test-backend.result == 'skipped') &&
       (
-        github.event.pull_request.head.repo.owner.login == github.repository_owner &&
+        github.event_name != 'pull_request' ||
         (
-          needs.changes.outputs.binaries == 'true' ||
-          contains(github.event.pull_request.labels.*.name, 'build-binaries')
+          github.event.pull_request.head.repo.owner.login == github.repository_owner &&
+          (
+            contains(github.event.pull_request.labels.*.name, 'build-binaries') ||
+            (!github.event.pull_request.draft && needs.changes.outputs.binaries == 'true')
+          )
         )
       )
 
