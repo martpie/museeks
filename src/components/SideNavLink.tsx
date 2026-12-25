@@ -117,11 +117,19 @@ export default function SideNavLink(props: Props): React.ReactNode {
     e.currentTarget.select();
   }, []);
 
+  function onDoubleClick(e: React.MouseEvent) {
+    if (onRename) {
+      e.preventDefault();
+      setRenamed(true);
+    }
+  }
+
   if (renamed) {
     return (
       <input
         type="text"
         defaultValue={label}
+        aria-label={t`Rename`}
         onKeyDown={keyDown}
         onBlur={onBlur}
         onFocus={onFocus}
@@ -138,6 +146,7 @@ export default function SideNavLink(props: Props): React.ReactNode {
           <Link
             {...renderProps}
             onContextMenu={onContextMenu}
+            onDoubleClick={onDoubleClick}
             draggable={false}
             {...linkOptions}
             {...stylex.props(styles.sideNavLink)}

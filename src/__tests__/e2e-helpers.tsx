@@ -59,6 +59,12 @@ export function beforeEachSetup() {
     vi.doMock('../lib/bridge-config');
     vi.doMock('../lib/cover');
 
+    // Reset mock database and player state between tests
+    const { default: DatabaseBridge } = await import('../lib/bridge-database');
+    await DatabaseBridge.reset();
+    const { default: player } = await import('../lib/player');
+    player.stop();
+
     // Initial Location
     window.location.hash = '#/library';
 

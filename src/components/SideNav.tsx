@@ -34,12 +34,12 @@ export default function SideNav(props: Props) {
         <h4 {...stylex.props(styles.title)}>{props.title}</h4>
         <div {...stylex.props(styles.actions)}>{props.actions}</div>
       </Flexbox>
-      <NavigationMenu.Root orientation="vertical">
+      <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
         <NavigationMenu.List {...stylex.props(styles.content)}>
           {Object.entries(groupedChildren).map(([letter, children]) => {
             return (
               <React.Fragment key={letter}>
-                <div {...stylex.props(styles.letter)}>{letter}</div>
+                <h5 {...stylex.props(styles.letter)}>{letter}</h5>
                 <div {...stylex.props(styles.items)}>{children}</div>
               </React.Fragment>
             );
@@ -104,6 +104,8 @@ const styles = stylex.create({
   },
   letter: {
     display: 'block',
+    margin: 0,
+    fontSize: 'inherit',
     paddingBlock: '8px',
     paddingInline: '12px',
     textTransform: 'uppercase',
