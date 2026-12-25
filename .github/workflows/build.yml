@@ -58,6 +58,7 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -111,6 +112,7 @@ jobs:
     # For Rust tests and type generation, Linux is enough
     # https://github.com/tauri-apps/tauri-action/issues/745#issuecomment-2024998604
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -175,7 +177,7 @@ jobs:
       matrix:
         platform:
           [
-            macos-15,
+            macos-26,
             windows-latest,
             windows-11-arm,
             ubuntu-24.04,
@@ -183,6 +185,7 @@ jobs:
           ]
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
@@ -196,7 +199,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           # Only install macOS targets on macOS runners (single-arch on PRs, universal on master/releases).
-          targets: ${{ matrix.platform == 'macos-15' && (github.event_name == 'pull_request' && 'aarch64-apple-darwin' || 'aarch64-apple-darwin,x86_64-apple-darwin') || '' }}
+          targets: ${{ matrix.platform == 'macos-26' && (github.event_name == 'pull_request' && 'aarch64-apple-darwin' || 'aarch64-apple-darwin,x86_64-apple-darwin') || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -237,7 +240,7 @@ jobs:
           tauriScript: vp run tauri
           uploadUpdaterJson: false
           # Build arm64 on PRs for speed (still signs & notarizes); universal binary on master/releases.
-          args: ${{ matrix.platform == 'macos-15' && (github.event_name == 'pull_request' && '--target aarch64-apple-darwin' || '--target universal-apple-darwin') || '' }}
+          args: ${{ matrix.platform == 'macos-26' && (github.event_name == 'pull_request' && '--target aarch64-apple-darwin' || '--target universal-apple-darwin') || '' }}
 
       - name: Flatpak Checks
         if: startsWith(matrix.platform, 'ubuntu')
@@ -266,7 +269,7 @@ jobs:
             ${{ github.workspace }}/release/*.flatpak
 
       - uses: actions/upload-artifact@v7
-        if: matrix.platform == 'macos-15'
+        if: matrix.platform == 'macos-26'
         with:
           name: binaries-macos
           path: |
