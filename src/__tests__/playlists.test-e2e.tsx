@@ -171,3 +171,44 @@ test('Playing from a playlist redirects back to the playing playlist on revisit'
   await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
   await expect.element(getTrackByName(/Whiskey Blues/)).not.toBeInTheDocument();
 });
+
+test('Navigating to a non-existent playlist redirects cleanly to /playlists', async () => {
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('Existing', []);
+
+  window.history.pushState(null, '', '#/playlists/does-not-exist');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+
+  await expect
+    .element(getPlaylistsNav().getByRole('link', { name: 'Existing' }))
+    .toHaveAttribute('data-status', 'active');
+  await expect
+    .element(page.getByRole('status'))
+    .toMatchTextContent('Empty playlist');
+});
+
+test('SideNav groups accented playlist names by stripped letter and non-letters under #', async () => {
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('123 Hits', []);
+  await DatabaseBridge.createPlaylist('!Favorites', []);
+  await DatabaseBridge.createPlaylist('Alpha', []);
+  await DatabaseBridge.createPlaylist('Édith Piaf', []);
+
+  await goToPlaylists();
+
+  const letterGroups = getPlaylistsNav().getByRole('heading', { level: 5 });
+  await expect.element(letterGroups.nth(0)).toHaveTextContent('#');
+  await expect.element(letterGroups.nth(1)).toHaveTextContent('A');
+  await expect.element(letterGroups.nth(2)).toHaveTextContent('E');
+  await expect.element(letterGroups.nth(3)).not.toBeInTheDocument();
+
+  await expect
+    .element(getPlaylistsNav().getByRole('link', { name: '123 Hits' }))
+    .toBeInTheDocument();
+  await expect
+    .element(getPlaylistsNav().getByRole('link', { name: '!Favorites' }))
+    .toBeInTheDocument();
+  await expect
+    .element(getPlaylistsNav().getByRole('link', { name: 'Édith Piaf' }))
+    .toBeInTheDocument();
+});

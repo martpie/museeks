@@ -267,7 +267,15 @@ class Player extends EventEmitter<PlayerEvents> {
       throw new Error('Trying to play a track but no audio.src is defined');
     }
 
-    await this.audio.play();
+    try {
+      await this.audio.play();
+    } catch (error) {
+      // Rapid track switches or pause/stop during load abort the in-flight play()
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+      throw error;
+    }
   }
 
   pause() {

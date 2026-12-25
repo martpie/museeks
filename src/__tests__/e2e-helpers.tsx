@@ -59,20 +59,25 @@ export function beforeEachSetup() {
     vi.doMock('../lib/bridge-config');
     vi.doMock('../lib/cover');
 
-    // Reset mock database and player state between tests
+    // Reset mock database, player, and library store state between tests
     const { default: DatabaseBridge } = await import('../lib/bridge-database');
     await DatabaseBridge.reset();
     const { default: player } = await import('../lib/player');
     player.stop();
+    const { default: useLibraryStore } = await import('../lib/store');
+    useLibraryStore.setState({ search: '' });
+    const { default: queryClient } = await import('../lib/query-client');
+    queryClient.clear();
 
     // Initial Location
     window.location.hash = '#/library';
 
-    // Render the app
+    // Render the app and navigate to /library so prior tests don't leak route state
     const { app } = await import('../main.tsx');
     await render(app, {
       wrapper: ({ children }) => <div id="wrap">{children}</div>,
     });
+    await getMainNavigation().getByRole('link', { name: 'Library' }).click();
   });
 }
 
