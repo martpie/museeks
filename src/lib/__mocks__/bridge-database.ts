@@ -58,8 +58,40 @@ const MOCK_TRACKS: Array<Track> = [
   },
 ];
 
+const MOCK_ARTIST_GROUPS: Record<string, Array<TrackGroup>> = {
+  Captain_Sleepy: [
+    {
+      label: 'Another Album',
+      year: 2025,
+      genres: ['rock', 'blues'],
+      duration: 300,
+      tracks: [MOCK_TRACKS[0]],
+    },
+  ],
+  Desicomix07: [
+    {
+      label: 'Pixabay',
+      year: 2025,
+      genres: ['blues'],
+      duration: 300,
+      tracks: [MOCK_TRACKS[1]],
+    },
+  ],
+  'Jean-Paul-V': [
+    {
+      label: 'Pixabay',
+      year: 2025,
+      genres: ['blues'],
+      duration: 300,
+      tracks: [MOCK_TRACKS[2]],
+    },
+  ],
+};
+
 // Weirdly, when using a class property, accessing it is extremely slow. No idea why. May be a webkit issue.
 let tracks: Array<Track> = [];
+let playlists: Array<Playlist> = [];
+let nextPlaylistId = 0;
 
 class DatabaseBridge implements DatabaseBridgeInterface {
   async getAllTracks(): Promise<Array<Track>> {
@@ -67,11 +99,13 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   }
 
   async getTracks(trackIDs: Array<string>): Promise<Array<Track>> {
-    return tracks.filter((track) => trackIDs.includes(track.id));
+    return trackIDs
+      .map((id) => tracks.find((track) => track.id === id))
+      .filter((track): track is Track => track != null);
   }
 
-  async updateTrack(_track: Track): Promise<Track> {
-    return {} as Track;
+  async updateTrack(track: Track): Promise<Track> {
+    return track;
   }
 
   async removeTracks(_trackIDs: Array<string>): Promise<Array<Track>> {
@@ -93,11 +127,11 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   }
 
   async getAllArtists(): Promise<Array<string>> {
-    return [];
+    return tracks.length > 0 ? Object.keys(MOCK_ARTIST_GROUPS) : [];
   }
 
-  async getArtistTracks(_artist: string): Promise<Array<TrackGroup>> {
-    return [];
+  async getArtistTracks(artist: string): Promise<Array<TrackGroup>> {
+    return tracks.length > 0 ? (MOCK_ARTIST_GROUPS[artist] ?? []) : [];
   }
 
   async hasCompilations(): Promise<boolean> {
@@ -109,42 +143,58 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   }
 
   async getAllPlaylists(): Promise<Array<Playlist>> {
-    return [];
+    return playlists.map((playlist) => ({
+      ...playlist,
+      tracks: [...playlist.tracks],
+    }));
   }
 
-  async getPlaylist(_id: string): Promise<Playlist> {
-    return {
-      id: '0',
-      name: 'test playlist',
-      tracks: [],
+  async getPlaylist(id: string): Promise<Playlist> {
+    const playlist = playlists.find((p) => p.id === id);
+    if (!playlist) throw 'Playlist not found';
+    return { ...playlist, tracks: [...playlist.tracks] };
+  }
+
+  async createPlaylist(name: string, ids: Array<string>): Promise<Playlist> {
+    const playlist: Playlist = {
+      id: String(nextPlaylistId++),
+      name,
+      tracks: [...ids],
       import_path: null,
     };
+    playlists = [...playlists, playlist];
+    return { ...playlist, tracks: [...playlist.tracks] };
   }
 
-  async createPlaylist(_name: string, _ids: Array<string>): Promise<Playlist> {
-    return this.getPlaylist('0');
-  }
-
-  async renamePlaylist(_id: string, _name: string): Promise<Playlist> {
-    return this.getPlaylist('0');
+  async renamePlaylist(id: string, name: string): Promise<Playlist> {
+    await this.getPlaylist(id);
+    playlists = playlists.map((p) => (p.id === id ? { ...p, name } : p));
+    return this.getPlaylist(id);
   }
 
   async setPlaylistTracks(
-    _id: string,
-    _tracks: Array<string>,
+    id: string,
+    trackIDs: Array<string>,
   ): Promise<Playlist> {
-    return this.getPlaylist('0');
+    await this.getPlaylist(id);
+    playlists = playlists.map((p) =>
+      p.id === id ? { ...p, tracks: [...trackIDs] } : p,
+    );
+    return this.getPlaylist(id);
   }
 
   async exportPlaylist(_id: string): Promise<void> {
     return;
   }
 
-  async deletePlaylist(_id: string): Promise<void> {
-    return;
+  async deletePlaylist(id: string): Promise<void> {
+    playlists = playlists.filter((p) => p.id !== id);
   }
 
   async reset(): Promise<string | null> {
+    tracks = [];
+    playlists = [];
+    nextPlaylistId = 0;
     return null;
   }
 }
