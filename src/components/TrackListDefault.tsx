@@ -7,8 +7,8 @@ import {
 import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type React from 'react';
 import { useCallback, useId, useImperativeHandle, useRef } from 'react';
+import type React from 'react';
 
 import Scrollable from '../elements/Scrollable';
 import type { Track } from '../generated/typings';
