@@ -1,4 +1,4 @@
-minimumReleaseAge: 360
+minimumReleaseAge: 2880
 saveExact: true
 strictPeerDependencies: true
 updateNotifier: false
@@ -18,3 +18,8 @@ overrides:
   vitest@*: 'catalog:'
   # StyleX 0.x supports unplugin 2.x, while TanStack Router requires 3.x.
   '@stylexjs/unplugin>unplugin': 2.3.11
+permissions:
+  '@tanstack/react-router':
+    skills: [react-router, router-query]
+  '@tanstack/router-plugin':
+    skills: true

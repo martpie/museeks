@@ -19,7 +19,6 @@
     "tauri": "tauri",
     "gen:types": "bash scripts/gen.sh",
     "gen:translations": "lingui extract --clean --overwrite",
-    "test:typings": "tsc --noEmit --project ./tsconfig.json",
     "package:checksums": "bash scripts/checksum.sh",
     "clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml",
     "postinstall": "simple-git-hooks",
@@ -58,11 +57,8 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/plugin-proposal-decorators": "8.1.7",
-    "@lingui/babel-plugin-lingui-macro": "6.13.0",
     "@lingui/cli": "6.13.0",
     "@lingui/vite-plugin": "6.13.0",
-    "@rolldown/plugin-babel": "0.3.2",
     "@stylexjs/eslint-plugin": "0.19.2",
     "@stylexjs/unplugin": "0.19.2",
     "@tanstack/router-plugin": "1.170.1",
@@ -72,12 +68,13 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/semver": "7.8.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "@vitest/browser-playwright": "catalog:",
-    "babel-plugin-react-compiler": "1.0.0",
     "lightningcss": "1.33.0",
+    "oxc-transform-react": "0.164.0",
     "playwright": "1.66.1",
     "simple-git-hooks": "2.14.0",
+    "tsrs": "7.1.0",
     "typescript": "7.1.2",
     "vite": "catalog:",
     "vite-plugin-svgr": "5.2.0",
@@ -88,6 +85,6 @@
   "simple-git-hooks": {
     "pre-commit": "vp run gen:translations && git add src/translations"
   },
-  "packageManager": "pnpm@11.0.9",
+  "packageManager": "pnpm@12.30.1",
   "productName": "Museeks"
 }

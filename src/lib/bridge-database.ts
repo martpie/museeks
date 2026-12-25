@@ -40,33 +40,28 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   // Library read/write actions
   // ---------------------------------------------------------------------------
 
-  @LogExecutionTime
   async getAllTracks(): Promise<Array<Track>> {
     return invoke<Array<Track>>('plugin:database|get_all_tracks');
   }
 
-  @LogExecutionTime
   async getTracks(trackIDs: Array<string>): Promise<Array<Track>> {
     return invoke('plugin:database|get_tracks', {
       ids: trackIDs,
     });
   }
 
-  @LogExecutionTime
   async updateTrack(track: Track): Promise<Track> {
     return invoke('plugin:database|update_track', {
       track,
     });
   }
 
-  @LogExecutionTime
   async removeTracks(trackIDs: Array<string>): Promise<Array<Track>> {
     return invoke('plugin:database|remove_tracks', {
       ids: trackIDs,
     });
   }
 
-  @LogExecutionTime
   async importTracks(
     importPaths: Array<string>,
     refresh = false,
@@ -77,22 +72,18 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     });
   }
 
-  @LogExecutionTime
   async getAllArtists(): Promise<Array<string>> {
     return invoke('plugin:database|get_artists');
   }
 
-  @LogExecutionTime
   async getArtistTracks(artist: string): Promise<Array<TrackGroup>> {
     return invoke('plugin:database|get_artist_tracks', { artist });
   }
 
-  @LogExecutionTime
   async hasCompilations(): Promise<boolean> {
     return invoke('plugin:database|has_compilations');
   }
 
-  @LogExecutionTime
   async getCompilationAlbums(): Promise<Array<TrackGroup>> {
     return invoke('plugin:database|get_compilation_albums');
   }
@@ -101,19 +92,16 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   // Playlists read/write actions
   // ---------------------------------------------------------------------------
 
-  @LogExecutionTime
   async getAllPlaylists(): Promise<Array<Playlist>> {
     return invoke('plugin:database|get_all_playlists');
   }
 
-  @LogExecutionTime
   async getPlaylist(id: string): Promise<Playlist> {
     return invoke('plugin:database|get_playlist', {
       id,
     });
   }
 
-  @LogExecutionTime
   async createPlaylist(name: string, ids: Array<string>): Promise<Playlist> {
     return invoke('plugin:database|create_playlist', {
       name,
@@ -121,7 +109,6 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     });
   }
 
-  @LogExecutionTime
   async renamePlaylist(id: string, name: string): Promise<Playlist> {
     return invoke('plugin:database|rename_playlist', {
       id,
@@ -129,7 +116,6 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     });
   }
 
-  @LogExecutionTime
   async setPlaylistTracks(
     id: string,
     tracks: Array<string>,
@@ -140,14 +126,12 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     });
   }
 
-  @LogExecutionTime
   async exportPlaylist(id: string): Promise<void> {
     return invoke('plugin:database|export_playlist', {
       id,
     });
   }
 
-  @LogExecutionTime
   async deletePlaylist(id: string): Promise<void> {
     return invoke('plugin:database|delete_playlist', {
       id,
@@ -157,30 +141,31 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   // ---------------------------------------------------------------------------
   // Common
   // ---------------------------------------------------------------------------
-  @LogExecutionTime
   async reset(): Promise<string | null> {
     return invoke('plugin:database|reset');
   }
 }
 
-export default new DatabaseBridge();
+export default withExecutionTimeLogging(new DatabaseBridge());
 
 /**
- * Helpers to compute the time it takes to execute a DatabaseBridge method.
+ * Helper to log the time it takes to execute any DatabaseBridge method.
  */
-function LogExecutionTime<This, Args extends unknown[], Return>(
-  originalMethod: (this: This, ...args: Args) => Promise<Return>,
-  context: ClassMethodDecoratorContext<
-    This,
-    (this: This, ...args: Args) => Promise<Return>
-  >,
-) {
-  return async function Decorator(this: This, ...args: Args): Promise<Return> {
-    const startTime = Date.now();
-    const result = await originalMethod.apply(this, args);
-    info(
-      `[DatabaseBridge] ${String(context.name)} (${Date.now() - startTime}ms)`,
-    );
-    return result;
-  };
+function withExecutionTimeLogging<T extends object>(target: T): T {
+  return new Proxy(target, {
+    get(obj, prop, receiver) {
+      const value = Reflect.get(obj, prop, receiver);
+
+      if (typeof value !== 'function') {
+        return value;
+      }
+
+      return async function loggedMethod(...args: unknown[]) {
+        const startTime = Date.now();
+        const result = await value.apply(obj, args);
+        info(`[DatabaseBridge] ${String(prop)} (${Date.now() - startTime}ms)`);
+        return result;
+      };
+    },
+  });
 }

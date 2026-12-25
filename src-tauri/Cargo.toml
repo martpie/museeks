@@ -35,7 +35,6 @@ tauri-plugin-window-state = "2.5.1"
 anyhow = "1.0.105"
 base64 = "0.23.1"
 dirs = "7.0.0"
-futures = "0.3.34"
 home-config = { version = "0.7.0", features = ["toml"] }
 indexmap = "2.15.0"
 itertools = "0.16.0"

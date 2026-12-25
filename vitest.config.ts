@@ -59,6 +59,7 @@ export default defineConfig({
               exact: false,
             },
             enabled: true,
+            headless: Boolean(process.env.CI) || !process.stdout.isTTY,
             provider: playwright(),
             viewport: {
               width: 900,
