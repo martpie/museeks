@@ -7,7 +7,7 @@ on:
   pull_request:
     branches:
       - '**'
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 concurrency:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   changes:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'build-binaries'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
@@ -43,6 +44,7 @@ jobs:
               - '.github/workflows/**'
             backend:
               - 'src-tauri/**'
+              - 'src/generated/typings.ts'
               - 'src/generated/typings/**'
               - 'scripts/gen.sh'
               - '.github/workflows/**'
