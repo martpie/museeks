@@ -3,7 +3,10 @@ use tauri::Emitter;
 use tauri::image::Image;
 use tauri::{
     Manager, Runtime, State,
-    menu::{AboutMetadataBuilder, MenuBuilder, MenuId, MenuItemBuilder, SubmenuBuilder},
+    menu::{
+        AboutMetadataBuilder, MenuBuilder, MenuEvent, MenuId, MenuItem, MenuItemBuilder,
+        SubmenuBuilder,
+    },
     plugin::{Builder, TauriPlugin},
 };
 use tauri_plugin_opener::OpenerExt;
@@ -131,6 +134,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Jump to playing track")
                         .id(MenuId::new("jump_to_playing_track"))
                         .accelerator("CmdOrCtrl+T")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(window) = item.app_handle().get_webview_window("main") {
+                                window
+                                    .emit(IPCEvent::JumpToPlayingTrack.as_ref(), ())
+                                    .unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -139,6 +149,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Go to library")
                         .id(MenuId::new("go_to_library"))
                         .accelerator("CmdOrCtrl+L")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(window) = item.app_handle().get_webview_window("main") {
+                                window.emit(IPCEvent::GoToLibrary.as_ref(), ()).unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -146,6 +161,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Go to playlists")
                         .id(MenuId::new("go_to_playlists"))
                         .accelerator("CmdOrCtrl+P")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(window) = item.app_handle().get_webview_window("main") {
+                                window.emit(IPCEvent::GoToPlaylists.as_ref(), ()).unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -153,6 +173,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Go to settings")
                         .id(MenuId::new("go_to_settings"))
                         .accelerator("CmdOrCtrl+,")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(window) = item.app_handle().get_webview_window("main") {
+                                window.emit(IPCEvent::GoToSettings.as_ref(), ()).unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -161,6 +186,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Reload")
                         .id(MenuId::new("reload"))
                         .accelerator("CmdOrCtrl+R")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(webview) = item.app_handle().get_webview_window("main") {
+                                webview
+                                    .navigate(webview.url().expect("webview should have a URL"))
+                                    .unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -168,6 +200,14 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Toggle Developer Tools")
                         .id(MenuId::new("toggle_devtools"))
                         .accelerator("CmdOrCtrl+Alt+I")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(webview) = item.app_handle().get_webview_window("main") {
+                                match webview.is_devtools_open() {
+                                    true => webview.close_devtools(),
+                                    false => webview.open_devtools(),
+                                }
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -182,6 +222,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     &MenuItemBuilder::new("Minimize")
                         .id("minimize")
                         .accelerator("CmdOrCtrl+M")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            if let Some(window) = item.app_handle().get_webview_window("main") {
+                                window.minimize().unwrap();
+                            }
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -209,6 +254,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 .item(
                     &MenuItemBuilder::new("Report an issue")
                         .id("report_an_issue")
+                        .handler(|item: &MenuItem<R>, _event: MenuEvent| {
+                            item.app_handle()
+                                .opener()
+                                .open_url("https://github.com/martpie/museeks/issues", None::<&str>)
+                                .unwrap();
+                        })
                         .build(app_handle)
                         .unwrap(),
                 )
@@ -216,7 +267,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 .unwrap();
 
             // -----------------------------------------------------------------
-            // Assembled menu + listeners
+            // Assembled menu
             // -----------------------------------------------------------------
             let menu_builder = {
                 let builder = MenuBuilder::new(app_handle);
@@ -273,44 +324,6 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 window.set_menu(menu).unwrap();
                 window.hide_menu().unwrap();
             }
-
-            window.on_menu_event(|win, event| match event.id.as_ref() {
-                "jump_to_playing_track" => {
-                    win.emit(IPCEvent::JumpToPlayingTrack.as_ref(), ()).unwrap();
-                }
-                "go_to_library" => {
-                    win.emit(IPCEvent::GoToLibrary.as_ref(), ()).unwrap();
-                }
-                "go_to_playlists" => {
-                    win.emit(IPCEvent::GoToPlaylists.as_ref(), ()).unwrap();
-                }
-                "go_to_settings" => {
-                    win.emit(IPCEvent::GoToSettings.as_ref(), ()).unwrap();
-                }
-                "reload" => {
-                    let webview = win.get_webview_window("main").unwrap();
-                    webview
-                        .navigate(webview.url().expect("webview should havea a URL"))
-                        .unwrap();
-                }
-                "toggle_devtools" => {
-                    let webview = win.get_webview_window("main").unwrap();
-                    match webview.is_devtools_open() {
-                        true => webview.close_devtools(),
-                        false => webview.open_devtools(),
-                    }
-                }
-                "minimize" => {
-                    win.minimize().unwrap();
-                }
-                "report_an_issue" => {
-                    win.app_handle()
-                        .opener()
-                        .open_url("https://github.com/martpie/museeks/issues", None::<&str>)
-                        .unwrap();
-                }
-                _ => {}
-            });
         })
         .build()
 }
