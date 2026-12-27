@@ -86,7 +86,7 @@ export const removeRedundantFolders = (paths: Array<string>): Array<string> => {
 // For performance reasons, otherwise _.orderBy will perform weird checks
 // that are far more resource/time impactful
 const ARTIST = (t: Track): string =>
-  stripAccents(t.album_artist_sort.toString().toLowerCase());
+  stripAccents(t.album_artist_sort.toLowerCase());
 const GENRE = (t: Track): string =>
   stripAccents(t.genres.toString().toLowerCase());
 const ALBUM = (t: Track): string => stripAccents(t.album.toLowerCase());

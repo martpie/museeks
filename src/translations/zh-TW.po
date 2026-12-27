@@ -248,7 +248,7 @@ msgstr "移除音軌"
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:100
 #: src/routes/settings.library.tsx:145
-#: src/routes/tracks.$trackID.tsx:272
+#: src/routes/tracks.$trackID.tsx:280
 msgid "Cancel"
 msgstr "取消"
 
@@ -274,12 +274,12 @@ msgid "Track list sorting options"
 msgstr ""
 
 #: src/components/TrackListHeader.tsx:26
-#: src/routes/tracks.$trackID.tsx:89
+#: src/routes/tracks.$trackID.tsx:91
 msgid "Title"
 msgstr "標題"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:256
+#: src/routes/tracks.$trackID.tsx:264
 msgid "Duration"
 msgstr "時長"
 
@@ -288,12 +288,12 @@ msgid "Artist"
 msgstr "藝術家"
 
 #: src/components/TrackListHeader.tsx:41
-#: src/routes/tracks.$trackID.tsx:100
+#: src/routes/tracks.$trackID.tsx:102
 msgid "Album"
 msgstr "專輯"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:154
+#: src/routes/tracks.$trackID.tsx:162
 msgid "Genre"
 msgstr "流派"
 
@@ -600,63 +600,71 @@ msgid "Dark"
 msgstr "深色"
 
 #. placeholder {0}: track.title
-#: src/routes/tracks.$trackID.tsx:85
+#: src/routes/tracks.$trackID.tsx:87
 msgid "Edit \"{0}\""
 msgstr "編輯 \"{0}\""
 
-#: src/routes/tracks.$trackID.tsx:111
+#: src/routes/tracks.$trackID.tsx:113
 msgid "Album Artist"
 msgstr "專輯藝術家"
 
-#: src/routes/tracks.$trackID.tsx:125
+#: src/routes/tracks.$trackID.tsx:130
 msgid "Sort as"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:139
+#: src/routes/tracks.$trackID.tsx:131
+msgid "Used to sort the album artist. Leave empty to derive it automatically."
+msgstr ""
+
+#: src/routes/tracks.$trackID.tsx:132
+msgid "Derived from Album Artist"
+msgstr ""
+
+#: src/routes/tracks.$trackID.tsx:147
 msgid "Track Artists"
 msgstr "音軌藝術家"
 
-#: src/routes/tracks.$trackID.tsx:140
+#: src/routes/tracks.$trackID.tsx:148
 msgid "You can add multiple artists with commas"
 msgstr "您可以用逗號新增多個藝術家"
 
-#: src/routes/tracks.$trackID.tsx:155
+#: src/routes/tracks.$trackID.tsx:163
 msgid "You can add multiple genres with commas"
 msgstr "您可以用逗號新增多個流派"
 
-#: src/routes/tracks.$trackID.tsx:169
+#: src/routes/tracks.$trackID.tsx:177
 msgid "Year"
 msgstr "年份"
 
-#: src/routes/tracks.$trackID.tsx:183
+#: src/routes/tracks.$trackID.tsx:191
 msgid "Track Nº"
 msgstr "音軌編號"
 
-#: src/routes/tracks.$trackID.tsx:197
-#: src/routes/tracks.$trackID.tsx:229
+#: src/routes/tracks.$trackID.tsx:205
+#: src/routes/tracks.$trackID.tsx:237
 msgid "Of"
 msgstr "共"
 
-#: src/routes/tracks.$trackID.tsx:215
+#: src/routes/tracks.$trackID.tsx:223
 msgid "Disk Nº"
 msgstr "磁碟編號"
 
-#: src/routes/tracks.$trackID.tsx:246
+#: src/routes/tracks.$trackID.tsx:254
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:247
+#: src/routes/tracks.$trackID.tsx:255
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:264
+#: src/routes/tracks.$trackID.tsx:272
 msgid "Path"
 msgstr "路徑"
 
-#: src/routes/tracks.$trackID.tsx:275
+#: src/routes/tracks.$trackID.tsx:283
 msgid "Save"
 msgstr "儲存"
 
-#: src/routes/tracks.$trackID.tsx:280
+#: src/routes/tracks.$trackID.tsx:288
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "點擊\"儲存\"只會更新音樂庫資料，但不會儲存到原始檔案。"

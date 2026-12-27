@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use super::error::AnyResult;
 use super::playlist::Playlist;
-use super::track::{Artist, Track, TrackGroup};
+use super::track::{Artist, Track, TrackGroup, fold_ascii, normalize_album_artist_sort};
 
 // Single source of truth for supported audio formats (extension, MIME type).
 // KEEP IN SYNC with Tauri's file associations in tauri.conf.json
@@ -121,7 +121,14 @@ impl DB {
     /**
      * Get tracks (and their content) given a set of document IDs
      */
-    pub async fn update_track(&mut self, track: Track) -> AnyResult<Track> {
+    pub async fn update_track(&mut self, mut track: Track) -> AnyResult<Track> {
+        let trimmed_sort = track.album_artist_sort.trim();
+        track.album_artist_sort = if trimmed_sort.is_empty() {
+            normalize_album_artist_sort(&track.album_artist)
+        } else {
+            trimmed_sort.to_string()
+        };
+
         sqlx::query(
             r#"
             UPDATE tracks SET
@@ -287,26 +294,35 @@ impl DB {
      * Get the list of artists registered in the database, excluding compilation tracks.
      */
     pub async fn get_artists(&mut self) -> AnyResult<Vec<Artist>> {
-        let result = sqlx::query_as::<_, Artist>(
+        let mut result = sqlx::query_as::<_, Artist>(
             "SELECT
-                    album_artist AS label,
-                    min(album_artist_sort) AS sort_as
+                album_artist AS label,
+                COALESCE(
+                    min(NULLIF(trim(album_artist_sort), '') COLLATE NOCASE),
+                    album_artist
+                ) AS sort_as
             FROM tracks
             WHERE is_compilation = 0
-            GROUP BY album_artist
-            ORDER BY
-                -- Keep names starting with A-Z before symbols/digits.
-                CASE
-                    WHEN upper(substr(sort_as, 1, 1)) BETWEEN 'A' AND 'Z' THEN 0
-                    ELSE 1
-                END,
-                -- Primary ordering uses the normalized sort value.
-                sort_as COLLATE NOCASE,
-                -- Tie-break on display name for deterministic output.
-                album_artist COLLATE NOCASE;",
+            GROUP BY album_artist;",
         )
         .fetch_all(&mut self.connection)
         .await?;
+
+        // Sort in Rust with ASCII folding so accented Latin characters (e.g. "Édith Piaf")
+        // sort alongside their base letters (A-Z) instead of falling into the "#" bucket.
+        result.sort_by(|a, b| {
+            let a_sort = fold_ascii(a.sort_as.trim());
+            let b_sort = fold_ascii(b.sort_as.trim());
+
+            let a_bucket = u8::from(!a_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
+            let b_bucket = u8::from(!b_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
+
+            a_bucket
+                .cmp(&b_bucket)
+                .then_with(|| a_sort.cmp(&b_sort))
+                .then_with(|| fold_ascii(&a.label).cmp(&fold_ascii(&b.label)))
+                .then_with(|| a.label.cmp(&b.label))
+        });
 
         Ok(result)
     }
