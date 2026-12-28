@@ -3,6 +3,7 @@ use sqlx::{Connection, SqliteConnection, sqlite};
 use std::path::PathBuf;
 
 use super::database::DB;
+use super::migrations::run_migrations;
 use super::track::{Artist, Track};
 
 /** ----------------------------------------------------------------------------
@@ -116,8 +117,7 @@ async fn get_test_db() -> DB {
 
     let mut connection = SqliteConnection::connect_with(&options).await.unwrap();
 
-    sqlx::migrate!("src/migrations")
-        .run(&mut connection)
+    run_migrations(&mut connection)
         .await
         .expect("Failed to run migrations");
 
@@ -294,46 +294,54 @@ async fn test_migration_04_backfills_album_artist_sort() {
     let options = SqliteConnectOptions::new().in_memory(true);
     let mut connection = SqliteConnection::connect_with(&options).await.unwrap();
 
-    // Apply migrations 01..03 manually to simulate an existing DB before migration 04
-    sqlx::raw_sql(include_str!("../../migrations/01_create_tables.sql"))
+    // Apply migrations 01..03 to simulate an existing DB before migration 04
+    sqlx::migrate!("src/migrations")
+        .run_direct(Some(3), &mut connection, false)
+        .await
+        .unwrap();
+
+    for (id, artist) in [
+        ("pre-1", "The Beatles"),
+        ("pre-2", "-M-"),
+        ("pre-3", "50 Cent"),
+        ("pre-4", "   "),
+    ] {
+        sqlx::query(
+            "INSERT INTO tracks (id, path, title, album, album_artist, artists, genres, duration, is_compilation)
+             VALUES (?, ?, 'Song', 'Album', ?, '[]', '[]', 200, 0)",
+        )
+        .bind(id)
+        .bind(format!("/music/{id}.mp3"))
+        .bind(artist)
         .execute(&mut connection)
         .await
         .unwrap();
-    sqlx::raw_sql(include_str!(
-        "../../migrations/02_add_album_artist_column.sql"
-    ))
-    .execute(&mut connection)
-    .await
-    .unwrap();
-    sqlx::raw_sql(include_str!(
-        "../../migrations/03_add_is_compilation_column.sql"
-    ))
-    .execute(&mut connection)
-    .await
-    .unwrap();
+    }
 
-    sqlx::query(
-        "INSERT INTO tracks (id, path, title, album, album_artist, artists, genres, duration, is_compilation)
-         VALUES ('pre-1', '/music/pre.mp3', 'Song', 'Album', 'The Beatles', '[\"The Beatles\"]', '[]', 200, 0)",
-    )
-    .execute(&mut connection)
-    .await
-    .unwrap();
+    // Run full migration pipeline (migration 04 + Rust backfill)
+    run_migrations(&mut connection).await.unwrap();
 
-    // Run migration 04 and verify backfill
-    sqlx::raw_sql(include_str!(
-        "../../migrations/04_add_album_artist_sort_column.sql"
-    ))
-    .execute(&mut connection)
-    .await
-    .unwrap();
-
-    let sort_val: String =
-        sqlx::query_scalar("SELECT album_artist_sort FROM tracks WHERE id = 'pre-1'")
-            .fetch_one(&mut connection)
+    let get_sort = async |conn: &mut SqliteConnection, id: &str| -> String {
+        sqlx::query_scalar("SELECT album_artist_sort FROM tracks WHERE id = ?")
+            .bind(id)
+            .fetch_one(conn)
             .await
-            .unwrap();
-    assert_eq!(sort_val, "The Beatles");
+            .unwrap()
+    };
+
+    assert_eq!(get_sort(&mut connection, "pre-1").await, "Beatles");
+    assert_eq!(get_sort(&mut connection, "pre-2").await, "M-");
+    assert_eq!(get_sort(&mut connection, "pre-3").await, "50 Cent");
+    assert_eq!(get_sort(&mut connection, "pre-4").await, "");
+
+    // A manual edit is preserved and a second run_migrations call is a no-op
+    sqlx::query("UPDATE tracks SET album_artist_sort = 'Beatles, The' WHERE id = 'pre-1'")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+
+    run_migrations(&mut connection).await.unwrap();
+    assert_eq!(get_sort(&mut connection, "pre-1").await, "Beatles, The");
 }
 
 /** ----------------------------------------------------------------------------

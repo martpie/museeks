@@ -17,6 +17,7 @@ use ts_rs::TS;
 use crate::libs::database::{DB, SUPPORTED_PLAYLISTS_EXTENSIONS, SUPPORTED_TRACKS_EXTENSIONS};
 use crate::libs::error::{AnyResult, MuseeksError, handle_fatal_error};
 use crate::libs::events::IPCEvent;
+use crate::libs::migrations::run_migrations;
 use crate::libs::playlist::Playlist;
 use crate::libs::track::{Artist, Track, TrackGroup, get_track_from_file, get_track_id_for_path};
 use crate::libs::utils::{TimeLogger, scan_dirs};
@@ -57,9 +58,7 @@ async fn setup() -> AnyResult<DB> {
 
     info!("Run possible migrations");
 
-    sqlx::migrate!("src/migrations")
-        .run_direct(None, &mut connection, false)
-        .await?;
+    run_migrations(&mut connection).await?;
 
     Ok(DB { connection })
 }
@@ -473,19 +472,14 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             scan_library,
         ])
         .setup(|app_handle, _api| {
-            let app_handle = app_handle.clone();
-
-            tauri::async_runtime::spawn(async move {
-                let db = match setup().await {
-                    Ok(db) => db,
-                    Err(err) => {
-                        handle_fatal_error(&app_handle, err);
-                        return;
-                    }
-                };
-
-                app_handle.manage(DBState(Mutex::new(db)));
-            });
+            match tauri::async_runtime::block_on(setup()) {
+                Ok(db) => {
+                    app_handle.manage(DBState(Mutex::new(db)));
+                }
+                Err(err) => {
+                    handle_fatal_error(app_handle, err);
+                }
+            }
 
             Ok(())
         })

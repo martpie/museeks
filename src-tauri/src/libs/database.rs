@@ -310,18 +310,16 @@ impl DB {
 
         // Sort in Rust with ASCII folding so accented Latin characters (e.g. "Édith Piaf")
         // sort alongside their base letters (A-Z) instead of falling into the "#" bucket.
-        result.sort_by(|a, b| {
-            let a_sort = fold_ascii(a.sort_as.trim());
-            let b_sort = fold_ascii(b.sort_as.trim());
+        result.sort_by_cached_key(|artist| {
+            let folded_sort = fold_ascii(artist.sort_as.trim());
+            let bucket = u8::from(!folded_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
 
-            let a_bucket = u8::from(!a_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
-            let b_bucket = u8::from(!b_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
-
-            a_bucket
-                .cmp(&b_bucket)
-                .then_with(|| a_sort.cmp(&b_sort))
-                .then_with(|| fold_ascii(&a.label).cmp(&fold_ascii(&b.label)))
-                .then_with(|| a.label.cmp(&b.label))
+            (
+                bucket,
+                folded_sort,
+                fold_ascii(&artist.label),
+                artist.label.clone(),
+            )
         });
 
         Ok(result)

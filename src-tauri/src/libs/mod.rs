@@ -2,6 +2,7 @@ pub mod database;
 pub mod error;
 pub mod events;
 pub mod init;
+pub mod migrations;
 pub mod utils;
 
 /**

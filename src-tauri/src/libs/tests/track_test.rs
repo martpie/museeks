@@ -1,6 +1,4 @@
-use crate::libs::track::{
-    fold_ascii, normalize_album_artist_sort, resolve_album_artist_and_sort,
-};
+use crate::libs::track::{fold_ascii, normalize_album_artist_sort, resolve_album_artist_and_sort};
 
 #[test]
 fn normalize_album_artist_sort_scenarios() {
