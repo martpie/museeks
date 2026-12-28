@@ -49,7 +49,8 @@ test('Focus styles only appear on keyboard navigation, not mouse clicks', async 
     'none',
   );
   // Close queue popover
-  await queueButton.click();
+  await userEvent.keyboard('[Escape]');
+  await expect.element(queuePopup).not.toBeInTheDocument();
 
   // Click track progress slider
   const progressSlider = page.getByRole('slider').first();
@@ -90,25 +91,23 @@ test('Focus styles only appear on keyboard navigation, not mouse clicks', async 
     'none',
   );
 
-  // Keyboard Tab from Theme select -> Accent color input -> Reset button -> Language select
-  await themeSelect.click();
-  await userEvent.tab();
+  // Keyboard Tab from Interface nav link -> About -> Theme select -> Accent color input
+  // (avoids clicking <select>, which opens a native popup on Linux Chromium that consumes Tab)
+  await page.getByRole('link', { name: 'Interface' }).click();
+  await userEvent.tab(); // About link
+  await userEvent.tab(); // Theme select
+  const themeSelectEl = themeSelect.element();
+  expect(themeSelectEl.matches(':focus-visible')).toBe(true);
+  expect(getComputedStyle(themeSelectEl).outlineStyle).toBe('solid');
+  expect(getComputedStyle(themeSelectEl).borderColor).not.toBe(
+    defaultBorderColor,
+  );
+
+  await userEvent.tab(); // Accent color input
   const accentColorInput = page.getByLabelText('Accent color').element();
   expect(accentColorInput.matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(accentColorInput).outlineStyle).toBe('solid');
   expect(getComputedStyle(accentColorInput).borderColor).not.toBe(
-    defaultBorderColor,
-  );
-
-  // Tab to Reset button -> Language select (verify :focus-visible border on select)
-  await userEvent.tab();
-  await userEvent.tab();
-  const languageSelectEl = page
-    .getByRole('combobox', { name: 'Language' })
-    .element();
-  expect(languageSelectEl.matches(':focus-visible')).toBe(true);
-  expect(getComputedStyle(languageSelectEl).outlineStyle).toBe('solid');
-  expect(getComputedStyle(languageSelectEl).borderColor).not.toBe(
     defaultBorderColor,
   );
 
@@ -219,8 +218,9 @@ test('Playing bar artist and album links have unclipped focus-visible outlines w
   await expect.element(artistLink).toBeVisible();
   await expect.element(albumLink).toBeVisible();
 
-  // Tab from Volume button into the artist link, then album link
+  // Focus Volume button (close its popover with Escape) then Tab into the artist link
   await page.getByRole('button', { name: 'Volume' }).click();
+  await userEvent.keyboard('[Escape]');
   await userEvent.tab();
 
   const artistEl = artistLink.element();
