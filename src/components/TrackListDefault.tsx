@@ -31,6 +31,8 @@ type Props = {
   tracks: Track[];
   reorderable?: boolean;
   selectedTracks: Set<string>;
+  activeTrackDomId?: string;
+  getTrackOptionId: (trackID: string) => string;
   initialOffset: number;
   rowHeight: number;
   onReorder?: (tracks: Track[]) => void;
@@ -42,6 +44,8 @@ export default function TrackListDefault(props: Props) {
     tracks,
     reorderable,
     selectedTracks,
+    activeTrackDomId,
+    getTrackOptionId,
     initialOffset,
     rowHeight,
     onReorder,
@@ -59,7 +63,6 @@ export default function TrackListDefault(props: Props) {
     count: tracks.length,
     initialOffset,
     overscan: 20,
-    scrollPaddingEnd: 22, // Height of the track list header
     getScrollElement: () => innerScrollableRef.current,
     estimateSize: () => rowHeight,
     getItemKey: (index) => tracks[index].id,
@@ -114,14 +117,18 @@ export default function TrackListDefault(props: Props) {
       modifiers={DND_MODIFIERS}
       sensors={sensors}
     >
-      <Scrollable ref={innerScrollableRef}>
-        <TrackListHeader sortable={!reorderable} />
+      <TrackListHeader sortable={!reorderable} />
 
+      <Scrollable
+        ref={innerScrollableRef}
+        role="listbox"
+        tabIndex={0}
+        aria-multiselectable="true"
+        aria-label={t`Track list`}
+        aria-activedescendant={activeTrackDomId}
+      >
         {/* The large inner element to hold all of the items */}
         <ul
-          role="listbox"
-          aria-multiselectable="true"
-          aria-label={t`Track list`}
           {...stylex.props(styles.rows)}
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -137,10 +144,13 @@ export default function TrackListDefault(props: Props) {
               return (
                 <TrackRow
                   key={virtualItem.key}
+                  id={getTrackOptionId(track.id)}
                   selected={selectedTracks.has(track.id)}
                   track={track}
                   isPlaying={trackPlayingID === track.id}
                   index={virtualItem.index}
+                  setSize={tracks.length}
+                  posInSet={virtualItem.index + 1}
                   onTrackSelect={onTrackSelect}
                   onContextMenu={onContextMenu}
                   onPlaybackStart={onPlaybackStart}

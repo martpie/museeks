@@ -11,7 +11,14 @@ import {
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type React from 'react';
 import Keybinding from 'react-keybinding-component';
 
@@ -93,7 +100,31 @@ export default function TrackList(props: Props) {
   const trackPlayingID = usePlayingTrackID();
   const { t } = useLingui();
 
+  const listId = useId();
   const [selectedTracks, setSelectedTracks] = useState<Set<string>>(new Set());
+  const [activeTrackID, setActiveTrackID] = useState<string | null>(null);
+
+  const getTrackOptionId = useCallback(
+    (trackID: string) => `${listId}-track-${trackID}`,
+    [listId],
+  );
+
+  const resolvedActiveTrackID = useMemo(() => {
+    if (
+      activeTrackID != null &&
+      selectedTracks.has(activeTrackID) &&
+      tracks.some((track) => track.id === activeTrackID)
+    ) {
+      return activeTrackID;
+    }
+
+    return tracks.find((track) => selectedTracks.has(track.id))?.id ?? null;
+  }, [activeTrackID, selectedTracks, tracks]);
+
+  const activeTrackDomId =
+    resolvedActiveTrackID != null
+      ? getTrackOptionId(resolvedActiveTrackID)
+      : undefined;
 
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -158,25 +189,26 @@ export default function TrackList(props: Props) {
    */
   const onKeyEvent = useCallback(
     (event: KeyboardEvent) => {
-      // Prevent this from happening when the focus is outside of the track list
+      // Only handle list navigation when focus is inside the listbox (not header sort buttons)
+      const target = event.target as HTMLElement;
+      if (target.closest('[role="listbox"]') === null) {
+        return;
+      }
+
       const firstSelectedTrackIndex = tracks.findIndex((track) =>
         selectedTracks.has(track.id),
       );
 
       if (event.key === 'Enter') {
-        // Let interactive elements (e.g. header sort buttons) handle Enter natively
-        const target = event.target as HTMLElement;
-        if (target.closest('button, a, [role="button"]') !== null) {
-          return;
-        }
         event.preventDefault();
-        // Start playback at first select track location
+        // Start playback at first selected track location
         if (firstSelectedTrackIndex !== -1) {
           onPlaybackStart(tracks[firstSelectedTrackIndex].id);
         }
+        return;
       }
 
-      // Handle cmd+A, arrow up and down
+      // Handle cmd+A, arrow up/down, Home/End
       const [newSelection, scrollIndex] = listKeyboardSelect(
         tracks,
         selectedTracks,
@@ -185,6 +217,7 @@ export default function TrackList(props: Props) {
 
       setSelectedTracks(newSelection);
       if (scrollIndex != null) {
+        setActiveTrackID(tracks[scrollIndex].id);
         virtualizer?.scrollToIndex(scrollIndex);
       }
     },
@@ -203,6 +236,7 @@ export default function TrackList(props: Props) {
       if (event.type === 'click') {
         if (isKeyWithoutModifiers(event)) {
           setSelectedTracks(new Set([trackID]));
+          setActiveTrackID(trackID);
         }
         return;
       }
@@ -210,12 +244,20 @@ export default function TrackList(props: Props) {
       // To allow selection drag-and-drop, we need to prevent track selection
       // when selection a track that is already selected
       if (isKeyWithoutModifiers(event) && selectedTracks.has(trackID)) {
+        setActiveTrackID(trackID);
         return;
       }
 
-      setSelectedTracks(
-        listMouseSelect(tracks, selectedTracks, trackID, event),
+      const newSelection = listMouseSelect(
+        tracks,
+        selectedTracks,
+        trackID,
+        event,
       );
+      setSelectedTracks(newSelection);
+      if (newSelection.has(trackID)) {
+        setActiveTrackID(trackID);
+      }
     },
     [tracks, selectedTracks],
   );
@@ -440,6 +482,8 @@ export default function TrackList(props: Props) {
           tracks={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
+          activeTrackDomId={activeTrackDomId}
+          getTrackOptionId={getTrackOptionId}
           reorderable={reorderable}
           initialOffset={getScrollPosition()}
           onReorder={onReorder}
@@ -454,6 +498,8 @@ export default function TrackList(props: Props) {
           trackGroups={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
+          activeTrackDomId={activeTrackDomId}
+          getTrackOptionId={getTrackOptionId}
           initialOffset={getScrollPosition()}
           showArtistInTitle={showArtistInTitle || undefined}
           onTrackSelect={onTrackSelect}

@@ -148,7 +148,7 @@ const styles = stylex.create({
     color: {
       default: 'inherit',
       ':hover': 'inherit',
-      ':focus': 'inherit',
+      ':focus-visible': 'inherit',
       '[data-status="active"]': 'var(--main-color)',
     },
     paddingBlock: '8px',

@@ -107,9 +107,13 @@ export function listKeyboardSelect(
   list: Array<ListItem>,
   // The already selected IDs within the list of items
   selection: Set<string>,
-  // The mouse event
+  // The keyboard event
   event: KeyboardEvent,
 ): [Set<string>, scrollIndex: number | null] {
+  if (list.length === 0) {
+    return [selection, null];
+  }
+
   const firstSelectedTrackIndex = list.findIndex((track) =>
     selection.has(track.id),
   );
@@ -126,15 +130,15 @@ export function listKeyboardSelect(
     case 'ArrowUp': {
       event.preventDefault();
 
-      const addedIndex = Math.max(0, firstSelectedTrackIndex - 1);
+      const addedIndex =
+        firstSelectedTrackIndex === -1
+          ? 0
+          : Math.max(0, firstSelectedTrackIndex - 1);
 
       // Add to the selection if shift key is pressed
-      let newSelected = selection;
-
-      if (event.shiftKey)
-        newSelected = new Set([list[addedIndex].id, ...selection]);
-      // Or select only one from the first
-      else newSelected = new Set([list[addedIndex].id]);
+      const newSelected = event.shiftKey
+        ? new Set([list[addedIndex].id, ...selection])
+        : new Set([list[addedIndex].id]);
 
       return [newSelected, addedIndex];
     }
@@ -148,13 +152,42 @@ export function listKeyboardSelect(
       const addedIndex = Math.min(list.length - 1, lastSelectedTrackIndex + 1);
 
       // Add to the selection if shift key is pressed
-      let newSelected: Set<string>;
-      if (event.shiftKey)
-        newSelected = new Set([...selection, list[addedIndex].id]);
-      // Or select only one from the last
-      else newSelected = new Set([list[addedIndex].id]);
+      const newSelected = event.shiftKey
+        ? new Set([...selection, list[addedIndex].id])
+        : new Set([list[addedIndex].id]);
 
       return [newSelected, addedIndex];
+    }
+
+    case 'Home': {
+      event.preventDefault();
+      const addedIndex = 0;
+
+      if (event.shiftKey && firstSelectedTrackIndex !== -1) {
+        const range = list
+          .slice(0, firstSelectedTrackIndex + 1)
+          .map((item) => item.id);
+        return [new Set([...range, ...selection]), addedIndex];
+      }
+
+      return [new Set([list[addedIndex].id]), addedIndex];
+    }
+
+    case 'End': {
+      event.preventDefault();
+      const addedIndex = list.length - 1;
+
+      if (event.shiftKey && firstSelectedTrackIndex !== -1) {
+        const lastSelectedTrackIndex = list.findLastIndex((track) =>
+          selection.has(track.id),
+        );
+        const range = list
+          .slice(lastSelectedTrackIndex, list.length)
+          .map((item) => item.id);
+        return [new Set([...selection, ...range]), addedIndex];
+      }
+
+      return [new Set([list[addedIndex].id]), addedIndex];
     }
   }
 

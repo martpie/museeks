@@ -21,13 +21,22 @@ type Props = {
   ref: React.RefObject<TrackListVirtualizer | null>;
   trackGroups: TrackGroup[];
   selectedTracks: Set<string>;
+  activeTrackDomId?: string;
+  getTrackOptionId: (trackID: string) => string;
   initialOffset: number;
   rowHeight: number;
   showArtistInTitle?: boolean;
 } & TrackRowEvents;
 
 export default function TrackListGroupedLayout(props: Props) {
-  const { ref, trackGroups, rowHeight, showArtistInTitle, ...rest } = props;
+  const {
+    ref,
+    trackGroups,
+    activeTrackDomId,
+    rowHeight,
+    showArtistInTitle,
+    ...rest
+  } = props;
   const { t } = useLingui();
 
   const tracks = useAllTracks(trackGroups);
@@ -55,8 +64,10 @@ export default function TrackListGroupedLayout(props: Props) {
     <Scrollable
       ref={innerScrollableRef}
       role="listbox"
+      tabIndex={0}
       aria-label={t`Track list`}
       aria-multiselectable="true"
+      aria-activedescendant={activeTrackDomId}
     >
       {trackGroups.map((tracksGroup) => {
         return (
@@ -77,6 +88,7 @@ export default function TrackListGroupedLayout(props: Props) {
 type TrackListGroupProps = {
   tracksGroup: TrackGroup;
   selectedTracks: Set<string>;
+  getTrackOptionId: (trackID: string) => string;
   rowHeight: number;
   showArtistInTitle?: boolean;
 } & TrackRowEvents;
@@ -84,6 +96,7 @@ type TrackListGroupProps = {
 function TrackListGroup(props: TrackListGroupProps) {
   const {
     selectedTracks,
+    getTrackOptionId,
     rowHeight,
     showArtistInTitle,
     onTrackSelect,
@@ -122,6 +135,7 @@ function TrackListGroup(props: TrackListGroupProps) {
           return (
             <TrackRow
               key={track.id}
+              id={getTrackOptionId(track.id)}
               selected={selectedTracks.has(track.id)}
               track={track}
               isPlaying={trackPlayingID === track.id}
