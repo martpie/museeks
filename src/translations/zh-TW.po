@@ -113,7 +113,7 @@ msgid "Library"
 msgstr "音樂庫"
 
 #: src/components/Navigation.tsx:54
-#: src/routes/artists.tsx:77
+#: src/routes/artists.tsx:64
 #: src/routes/settings.ui.tsx:148
 msgid "Artists"
 msgstr "藝術家"
@@ -176,8 +176,8 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
-#: src/components/SideNavLink.tsx:64
-#: src/components/SideNavLink.tsx:134
+#: src/components/SideNavLink.tsx:62
+#: src/components/SideNavLink.tsx:132
 msgid "Rename"
 msgstr "重新命名"
 
@@ -331,7 +331,7 @@ msgstr "音量"
 msgid "Application main content"
 msgstr ""
 
-#: src/routes/artists.tsx:84
+#: src/routes/artists.tsx:70
 msgid "Compilations"
 msgstr ""
 
@@ -373,7 +373,7 @@ msgstr "現在建立一個"
 msgid "No playlist selected"
 msgstr "未選擇播放清單"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:170
 msgid "New Playlist"
 msgstr "新播放清單"
 

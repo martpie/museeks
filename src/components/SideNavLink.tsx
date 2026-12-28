@@ -13,10 +13,9 @@ import {
   PredefinedMenuItem,
   type PredefinedMenuItemOptions,
 } from '@tauri-apps/api/menu';
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { logAndNotifyError } from '../lib/utils';
-import { SideNavIdContext } from './SideNav';
 
 // *sigh* https://tanstack.com/router/latest/docs/framework/react/guide/type-utilities#type-checking-link-options-with-validatelinkoptions
 interface Props<
@@ -38,7 +37,6 @@ export default function SideNavLink<TRouter extends RegisteredRouter, TOptions>(
 export default function SideNavLink(props: Props): React.ReactNode {
   const { t } = useLingui();
   const { label, id, onRename, contextMenuItems, linkOptions } = props;
-  const navId = useContext(SideNavIdContext);
   const [renamed, setRenamed] = useState(false);
 
   const onContextMenu: React.MouseEventHandler<HTMLAnchorElement> = useCallback(
@@ -147,7 +145,6 @@ export default function SideNavLink(props: Props): React.ReactNode {
         render={(renderProps) => (
           <Link
             {...renderProps}
-            id={navId ? `${navId}-${id}` : undefined}
             tabIndex={-1}
             onContextMenu={onContextMenu}
             onDoubleClick={onDoubleClick}

@@ -1,38 +1,47 @@
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import * as stylex from '@stylexjs/stylex';
-import { useNavigate } from '@tanstack/react-router';
 import { groupBy } from 'lodash-es';
-import React, {
-  createContext,
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-} from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import Flexbox from '../elements/Flexbox';
 import Scrollable from '../elements/Scrollable';
 import { stripAccents } from '../lib/utils-library';
 import type { SideNavLinkProps } from './SideNavLink';
 
-export const SideNavIdContext = createContext<string | null>(null);
-
 type Props = {
   children: Array<React.ReactElement<SideNavLinkProps>>;
   title: string;
-  activeId?: string;
   actions?: React.ReactNode;
   bottomContent?: React.ReactNode;
 };
 
-export default function SideNav(props: Props) {
-  const { activeId } = props;
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const navId = useId();
-  const navigate = useNavigate();
+function findLink(
+  start: Element | null,
+  direction: 'next' | 'prev',
+): HTMLAnchorElement | null {
+  let item = start;
 
-  // Group children by first character and precompute flat order + O(1) lookup map
-  const { groupedChildren, orderedItems, itemIndexById } = useMemo(() => {
+  while (item) {
+    const link = item.querySelector<HTMLAnchorElement>('a[href]');
+    if (link) {
+      return link;
+    }
+    item =
+      direction === 'next'
+        ? item.nextElementSibling
+        : item.previousElementSibling;
+  }
+
+  return null;
+}
+
+export default function SideNav(props: Props) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
+
+  // Let's group the children by first character
+  const groupedChildren = useMemo(() => {
     const groups = groupBy(props.children, (child) => {
       const stripped = stripAccents(child.props.label[0]).toUpperCase();
       const code = stripped.charCodeAt(0);
@@ -41,41 +50,13 @@ export default function SideNav(props: Props) {
       return code >= 65 && code <= 90 ? stripped : '#';
     });
 
-    const items: Array<{
-      id: string;
-      linkOptions: SideNavLinkProps['linkOptions'];
-    }> = [];
-
-    for (const group of Object.values(groups)) {
-      for (const child of group) {
-        items.push({
-          id: child.props.id,
-          linkOptions: child.props.linkOptions,
-        });
-      }
-    }
-
-    if (
-      React.isValidElement<SideNavLinkProps>(props.bottomContent) &&
-      'linkOptions' in props.bottomContent.props
-    ) {
-      items.push({
-        id: props.bottomContent.props.id,
-        linkOptions: props.bottomContent.props.linkOptions,
-      });
-    }
-
-    const indexById = new Map(items.map((item, index) => [item.id, index]));
-
-    return {
-      groupedChildren: groups,
-      orderedItems: items,
-      itemIndexById: indexById,
-    };
-  }, [props.children, props.bottomContent]);
+    return groups;
+  }, [props.children]);
 
   const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('a') !== null) {
+    const clickedLink = (event.target as HTMLElement).closest('a');
+    if (clickedLink !== null) {
+      activeLinkRef.current = clickedLink;
       event.currentTarget.focus();
     }
   }, []);
@@ -98,43 +79,53 @@ export default function SideNav(props: Props) {
         return;
       }
 
-      if (orderedItems.length === 0) {
+      const listEl = listRef.current;
+      if (!listEl) {
         return;
       }
 
       event.preventDefault();
 
-      const activeIndex =
-        activeId != null ? (itemIndexById.get(activeId) ?? -1) : -1;
+      const cached = activeLinkRef.current;
+      const activeLink =
+        cached?.isConnected && cached.dataset.status === 'active'
+          ? cached
+          : listEl.querySelector<HTMLAnchorElement>('a[data-status="active"]');
 
-      let nextIndex: number;
+      let targetLink: HTMLAnchorElement | null = null;
       switch (event.key) {
         case 'ArrowDown':
-          nextIndex =
-            activeIndex === -1
-              ? 0
-              : Math.min(orderedItems.length - 1, activeIndex + 1);
+          targetLink = activeLink
+            ? findLink(
+                activeLink.parentElement?.nextElementSibling ?? null,
+                'next',
+              )
+            : findLink(listEl.firstElementChild, 'next');
           break;
         case 'ArrowUp':
-          nextIndex = activeIndex === -1 ? 0 : Math.max(0, activeIndex - 1);
+          targetLink = activeLink
+            ? findLink(
+                activeLink.parentElement?.previousElementSibling ?? null,
+                'prev',
+              )
+            : findLink(listEl.firstElementChild, 'next');
           break;
         case 'Home':
-          nextIndex = 0;
+          targetLink = findLink(listEl.firstElementChild, 'next');
           break;
         case 'End':
-          nextIndex = orderedItems.length - 1;
+          targetLink = findLink(listEl.lastElementChild, 'prev');
           break;
       }
 
-      const target = orderedItems[nextIndex];
-      if (target && nextIndex !== activeIndex) {
-        void navigate(target.linkOptions);
-        document
-          .getElementById(`${navId}-${target.id}`)
-          ?.scrollIntoView({ block: 'nearest' });
+      if (targetLink && targetLink !== activeLink) {
+        activeLinkRef.current = targetLink;
+        targetLink.click();
+        targetLink.scrollIntoView({ block: 'nearest' });
+        event.currentTarget.focus();
       }
     },
-    [activeId, itemIndexById, navigate, navId, orderedItems],
+    [],
   );
 
   return (
@@ -143,35 +134,33 @@ export default function SideNav(props: Props) {
         <h4 {...stylex.props(styles.title)}>{props.title}</h4>
         <div {...stylex.props(styles.actions)}>{props.actions}</div>
       </Flexbox>
-      <SideNavIdContext value={navId}>
-        <Scrollable
-          ref={scrollRef}
-          tabIndex={0}
-          onClick={onClick}
-          onKeyDown={onKeyDown}
-          xstyle={styles.scrollable}
-        >
-          <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
-            <NavigationMenu.List {...stylex.props(styles.content)}>
-              {Object.entries(groupedChildren).map(([letter, children]) => {
-                return (
-                  <React.Fragment key={letter}>
-                    <h5 {...stylex.props(styles.letter)}>{letter}</h5>
-                    <div {...stylex.props(styles.items)}>{children}</div>
-                  </React.Fragment>
-                );
-              })}
-              {props.bottomContent && (
-                <>
-                  {/** should probably be a prop */}
-                  <div {...stylex.props(styles.letter)}>///</div>
-                  {props.bottomContent}
-                </>
-              )}
-            </NavigationMenu.List>
-          </NavigationMenu.Root>
-        </Scrollable>
-      </SideNavIdContext>
+      <Scrollable
+        ref={scrollRef}
+        tabIndex={0}
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        xstyle={styles.scrollable}
+      >
+        <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
+          <NavigationMenu.List ref={listRef} {...stylex.props(styles.content)}>
+            {Object.entries(groupedChildren).map(([letter, children]) => {
+              return (
+                <React.Fragment key={letter}>
+                  <h5 {...stylex.props(styles.letter)}>{letter}</h5>
+                  {children}
+                </React.Fragment>
+              );
+            })}
+            {props.bottomContent && (
+              <>
+                {/** should probably be a prop */}
+                <div {...stylex.props(styles.letter)}>///</div>
+                {props.bottomContent}
+              </>
+            )}
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      </Scrollable>
     </div>
   );
 }
@@ -223,6 +212,10 @@ const styles = stylex.create({
   letter: {
     display: 'block',
     margin: 0,
+    marginTop: {
+      default: '12px',
+      ':first-child': 0,
+    },
     fontSize: 'inherit',
     paddingBlock: '8px',
     paddingInline: '12px',
@@ -232,9 +225,5 @@ const styles = stylex.create({
     top: 0,
     backgroundColor: 'var(--sidebar-bg)',
     color: 'var(--text-muted)',
-  },
-  items: {
-    display: 'block',
-    marginBottom: '12px',
   },
 });

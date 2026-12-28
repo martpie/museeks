@@ -4,7 +4,6 @@ import {
   Outlet,
   redirect,
   useLocation,
-  useMatch,
 } from '@tanstack/react-router';
 
 import SideNav from '../components/SideNav';
@@ -58,24 +57,11 @@ function ViewArtists() {
   const { pathname } = useLocation();
   const { t } = useLingui();
 
-  const childArtistMatch = useMatch({
-    from: '/artists/$artistID',
-    shouldThrow: false,
-  });
-  const compilationsMatch = useMatch({
-    from: '/artists/presets/compilations',
-    shouldThrow: false,
-  });
-  const activeArtistId = compilationsMatch
-    ? 'compilations'
-    : childArtistMatch?.params.artistID;
-
   return (
     <View
       sideNav={
         <SideNav
           title={t`Artists`}
-          activeId={activeArtistId}
           bottomContent={
             hasCompilations && (
               <SideNavLink

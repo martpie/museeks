@@ -113,7 +113,7 @@ msgid "Library"
 msgstr "ライブラリ"
 
 #: src/components/Navigation.tsx:54
-#: src/routes/artists.tsx:77
+#: src/routes/artists.tsx:64
 #: src/routes/settings.ui.tsx:148
 msgid "Artists"
 msgstr "アーティスト"
@@ -176,8 +176,8 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
-#: src/components/SideNavLink.tsx:64
-#: src/components/SideNavLink.tsx:134
+#: src/components/SideNavLink.tsx:62
+#: src/components/SideNavLink.tsx:132
 msgid "Rename"
 msgstr "名前を変更"
 
@@ -331,7 +331,7 @@ msgstr "音量"
 msgid "Application main content"
 msgstr ""
 
-#: src/routes/artists.tsx:84
+#: src/routes/artists.tsx:70
 msgid "Compilations"
 msgstr ""
 
@@ -373,7 +373,7 @@ msgstr "今すぐ作成"
 msgid "No playlist selected"
 msgstr "プレイリストが選択されていません"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:170
 msgid "New Playlist"
 msgstr "新しいプレイリスト"
 
