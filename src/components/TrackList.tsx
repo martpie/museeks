@@ -90,34 +90,16 @@ export default function TrackList(props: Props) {
     return data.flatMap((group) => group.tracks);
   }, [data, layout]);
 
-  const trackIndexById = useMemo(
-    () => new Map(tracks.map((track, index) => [track.id, index])),
-    [tracks],
-  );
-
   const trackPlayingID = usePlayingTrackID();
   const { t } = useLingui();
 
   const [selectedTracks, setSelectedTracks] = useState<Set<string>>(new Set());
   const [activeTrackID, setActiveTrackID] = useState<string | null>(null);
 
-  const resolvedActiveTrackID = useMemo(() => {
-    if (
-      activeTrackID != null &&
-      selectedTracks.has(activeTrackID) &&
-      trackIndexById.has(activeTrackID)
-    ) {
-      return activeTrackID;
-    }
-
-    for (const id of selectedTracks) {
-      if (trackIndexById.has(id)) {
-        return id;
-      }
-    }
-
-    return null;
-  }, [activeTrackID, selectedTracks, trackIndexById]);
+  const resolvedActiveTrackID =
+    activeTrackID != null && selectedTracks.has(activeTrackID)
+      ? activeTrackID
+      : (selectedTracks.values().next().value ?? null);
 
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -154,22 +136,18 @@ export default function TrackList(props: Props) {
       void navigate({ to: '.', search: { jump_to_playing_track: false } });
       setSelectedTracks(new Set([trackPlayingID]));
 
-      const playingTrackIndex = trackIndexById.get(trackPlayingID);
+      const playingTrackIndex = tracks.findIndex(
+        (track) => track.id === trackPlayingID,
+      );
 
-      if (playingTrackIndex !== undefined) {
+      if (playingTrackIndex >= 0) {
         setTimeout(() => {
           // avoid conflict with scroll restoration
           virtualizer?.scrollToIndex(playingTrackIndex, { behavior: 'smooth' });
         }, 0);
       }
     }
-  }, [
-    shouldJumpToPlayingTrack,
-    trackPlayingID,
-    navigate,
-    trackIndexById,
-    virtualizer,
-  ]);
+  }, [shouldJumpToPlayingTrack, trackPlayingID, navigate, tracks, virtualizer]);
 
   /**
    * Helpers
@@ -204,7 +182,6 @@ export default function TrackList(props: Props) {
       const [newSelection, scrollIndex] = listKeyboardSelect(
         tracks,
         selectedTracks,
-        trackIndexById,
         event,
       );
 
@@ -218,7 +195,6 @@ export default function TrackList(props: Props) {
       selectedTracks,
       resolvedActiveTrackID,
       tracks,
-      trackIndexById,
       virtualizer,
       onPlaybackStart,
     ],
