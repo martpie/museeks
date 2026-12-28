@@ -213,6 +213,7 @@ test('Fresh install does not show outdated metadata notice in Library settings',
 });
 
 test('Outdated scan version shows reasons in Library settings and supports dismissing startup reminders', async () => {
+  const { default: LibraryAPI } = await import('../api/LibraryAPI');
   const { default: DatabaseBridge } = await import('../lib/bridge-database');
   const { default: ConfigBridge } = await import('../lib/bridge-config');
   const { default: queryClient } = await import('../lib/query-client');
@@ -224,9 +225,21 @@ test('Outdated scan version shows reasons in Library settings and supports dismi
       current_version: 1,
       pending_changes: ['04_add_album_artist_sort_column'],
     });
+  await ConfigBridge.set('library_folders', ['/music']);
   const configSetSpy = vi.spyOn(ConfigBridge, 'set');
+  const confirmRefreshSpy = vi
+    .spyOn(LibraryAPI, 'confirmAndRefresh')
+    .mockImplementation(async () => {
+      statusSpy.mockResolvedValue({
+        version: 1,
+        current_version: 1,
+        pending_changes: [],
+      });
+      return true;
+    });
 
   try {
+    await queryClient.invalidateQueries({ queryKey: ['config'] });
     await queryClient.invalidateQueries({ queryKey: ['scan_status'] });
     await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
 
@@ -260,17 +273,14 @@ test('Outdated scan version shows reasons in Library settings and supports dismi
       .element(page.getByText(/Library refresh recommended/))
       .toBeInTheDocument();
 
-    // After a metadata refresh updates the version, the notice disappears
-    statusSpy.mockResolvedValue({
-      version: 1,
-      current_version: 1,
-      pending_changes: [],
-    });
-    await queryClient.invalidateQueries({ queryKey: ['scan_status'] });
+    // Clicking Refresh invalidates scanStatusQuery via useInvalidate and clears the notice
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    expect(confirmRefreshSpy).toHaveBeenCalledTimes(1);
     await expect
       .element(page.getByText(/Library refresh recommended/))
       .not.toBeInTheDocument();
   } finally {
+    await ConfigBridge.set('library_folders', []);
     vi.restoreAllMocks();
   }
 });

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-import { allTracksQuery, configQuery } from '../lib/queries';
+import { allTracksQuery, configQuery, scanStatusQuery } from '../lib/queries';
 import { logAndNotifyError } from '../lib/utils';
 
 /**
@@ -21,6 +21,7 @@ export default function useInvalidate() {
       // instead of a misleading "no tracks in the library" message
       queryClient.invalidateQueries({ queryKey: allTracksQuery.queryKey }),
       queryClient.invalidateQueries({ queryKey: configQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: scanStatusQuery.queryKey }),
       // Reload the route data
       router.invalidate(),
     ]);
