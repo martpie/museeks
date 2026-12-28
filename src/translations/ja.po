@@ -248,7 +248,7 @@ msgstr "トラックを削除"
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:100
 #: src/routes/settings.library.tsx:145
-#: src/routes/tracks.$trackID.tsx:280
+#: src/routes/tracks.$trackID.tsx:283
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -279,7 +279,7 @@ msgid "Title"
 msgstr "タイトル"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:264
+#: src/routes/tracks.$trackID.tsx:267
 msgid "Duration"
 msgstr "再生時間"
 
@@ -293,7 +293,7 @@ msgid "Album"
 msgstr "アルバム"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:162
+#: src/routes/tracks.$trackID.tsx:165
 msgid "Genre"
 msgstr "ジャンル"
 
@@ -608,63 +608,63 @@ msgstr "「{0}」を編集"
 msgid "Album Artist"
 msgstr "アルバムアーティスト"
 
-#: src/routes/tracks.$trackID.tsx:130
+#: src/routes/tracks.$trackID.tsx:133
 msgid "Sort as"
-msgstr ""
+msgstr "並び替え名"
 
-#: src/routes/tracks.$trackID.tsx:131
+#: src/routes/tracks.$trackID.tsx:134
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
-msgstr ""
+msgstr "アルバムアーティストの並び替えに使用されます。空のままにすると自動的に設定されます。"
 
-#: src/routes/tracks.$trackID.tsx:132
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Derived from Album Artist"
-msgstr ""
+msgstr "アルバムアーティストから自動設定"
 
-#: src/routes/tracks.$trackID.tsx:147
+#: src/routes/tracks.$trackID.tsx:150
 msgid "Track Artists"
 msgstr "トラックアーティスト"
 
-#: src/routes/tracks.$trackID.tsx:148
+#: src/routes/tracks.$trackID.tsx:151
 msgid "You can add multiple artists with commas"
 msgstr "カンマで区切って複数のアーティストを追加できます"
 
-#: src/routes/tracks.$trackID.tsx:163
+#: src/routes/tracks.$trackID.tsx:166
 msgid "You can add multiple genres with commas"
 msgstr "カンマで区切って複数のジャンルを追加できます"
 
-#: src/routes/tracks.$trackID.tsx:177
+#: src/routes/tracks.$trackID.tsx:180
 msgid "Year"
 msgstr "年"
 
-#: src/routes/tracks.$trackID.tsx:191
+#: src/routes/tracks.$trackID.tsx:194
 msgid "Track Nº"
 msgstr "トラック番号"
 
-#: src/routes/tracks.$trackID.tsx:205
-#: src/routes/tracks.$trackID.tsx:237
+#: src/routes/tracks.$trackID.tsx:208
+#: src/routes/tracks.$trackID.tsx:240
 msgid "Of"
 msgstr "/"
 
-#: src/routes/tracks.$trackID.tsx:223
+#: src/routes/tracks.$trackID.tsx:226
 msgid "Disk Nº"
 msgstr "ディスク番号"
 
-#: src/routes/tracks.$trackID.tsx:254
+#: src/routes/tracks.$trackID.tsx:257
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:255
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:272
+#: src/routes/tracks.$trackID.tsx:275
 msgid "Path"
 msgstr "パス"
 
-#: src/routes/tracks.$trackID.tsx:283
+#: src/routes/tracks.$trackID.tsx:286
 msgid "Save"
 msgstr "保存"
 
-#: src/routes/tracks.$trackID.tsx:288
+#: src/routes/tracks.$trackID.tsx:291
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "「保存」をクリックするとライブラリデータのみが更新され、元のファイルには保存されません。"

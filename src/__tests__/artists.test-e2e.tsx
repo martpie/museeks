@@ -197,10 +197,17 @@ test('Track edit form updates album_artist_sort and resets it when album_artist 
       'Sleepy, Captain',
     );
 
-    // 2. Editing Album Artist without touching Sort as clears album_artist_sort for backend recomputation
+    // 2. Editing Album Artist without touching Sort as clears album_artist_sort,
+    //    and reverting Album Artist restores the original sort value
     window.location.hash = `#/tracks/${track.id}`;
     const albumArtistInput = page.getByLabelText('Album Artist');
     await expect.element(albumArtistInput).toBeInTheDocument();
+    await albumArtistInput.fill('The Strokes');
+    await expect.element(page.getByLabelText('Sort as')).toHaveValue('');
+    await albumArtistInput.fill(track.album_artist);
+    await expect
+      .element(page.getByLabelText('Sort as'))
+      .toHaveValue(track.album_artist_sort);
     await albumArtistInput.fill('The Strokes');
     await expect.element(page.getByLabelText('Sort as')).toHaveValue('');
     await page.getByRole('button', { name: 'Save' }).click();

@@ -115,12 +115,15 @@ function ViewTrackDetails() {
             type="text"
             value={formData.album_artist}
             onChange={(e) => {
+              const nextAlbumArtist = e.currentTarget.value;
               setFormData({
                 ...formData,
-                album_artist: e.currentTarget.value,
+                album_artist: nextAlbumArtist,
                 album_artist_sort: isSortEdited
                   ? formData.album_artist_sort
-                  : '',
+                  : nextAlbumArtist === (track.album_artist ?? '')
+                    ? (track.album_artist_sort ?? '')
+                    : '',
               });
             }}
           />

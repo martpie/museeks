@@ -248,7 +248,7 @@ msgstr "Retirer les pistes"
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:100
 #: src/routes/settings.library.tsx:145
-#: src/routes/tracks.$trackID.tsx:280
+#: src/routes/tracks.$trackID.tsx:283
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -279,7 +279,7 @@ msgid "Title"
 msgstr "Titre"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:264
+#: src/routes/tracks.$trackID.tsx:267
 msgid "Duration"
 msgstr "Durée"
 
@@ -293,7 +293,7 @@ msgid "Album"
 msgstr "Album"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:162
+#: src/routes/tracks.$trackID.tsx:165
 msgid "Genre"
 msgstr "Genre"
 
@@ -608,63 +608,63 @@ msgstr "Modifier \"{0}\""
 msgid "Album Artist"
 msgstr "Artiste de l'album"
 
-#: src/routes/tracks.$trackID.tsx:130
+#: src/routes/tracks.$trackID.tsx:133
 msgid "Sort as"
-msgstr ""
+msgstr "Trier comme"
 
-#: src/routes/tracks.$trackID.tsx:131
+#: src/routes/tracks.$trackID.tsx:134
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
-msgstr ""
+msgstr "Utilisé pour trier l'artiste de l'album. Laissez vide pour le déduire automatiquement."
 
-#: src/routes/tracks.$trackID.tsx:132
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Derived from Album Artist"
-msgstr ""
+msgstr "Déduit de l'artiste de l'album"
 
-#: src/routes/tracks.$trackID.tsx:147
+#: src/routes/tracks.$trackID.tsx:150
 msgid "Track Artists"
 msgstr "Artistes de la piste"
 
-#: src/routes/tracks.$trackID.tsx:148
+#: src/routes/tracks.$trackID.tsx:151
 msgid "You can add multiple artists with commas"
 msgstr "Vous pouvez ajouter plusieurs artistes avec des virgules"
 
-#: src/routes/tracks.$trackID.tsx:163
+#: src/routes/tracks.$trackID.tsx:166
 msgid "You can add multiple genres with commas"
 msgstr "Vous pouvez ajouter plusieurs genres avec des virgules"
 
-#: src/routes/tracks.$trackID.tsx:177
+#: src/routes/tracks.$trackID.tsx:180
 msgid "Year"
 msgstr "Année"
 
-#: src/routes/tracks.$trackID.tsx:191
+#: src/routes/tracks.$trackID.tsx:194
 msgid "Track Nº"
 msgstr "Nº de piste"
 
-#: src/routes/tracks.$trackID.tsx:205
-#: src/routes/tracks.$trackID.tsx:237
+#: src/routes/tracks.$trackID.tsx:208
+#: src/routes/tracks.$trackID.tsx:240
 msgid "Of"
 msgstr "Sur"
 
-#: src/routes/tracks.$trackID.tsx:223
+#: src/routes/tracks.$trackID.tsx:226
 msgid "Disk Nº"
 msgstr "Nº de disque"
 
-#: src/routes/tracks.$trackID.tsx:254
+#: src/routes/tracks.$trackID.tsx:257
 msgid "Compilation"
 msgstr "Compilation"
 
-#: src/routes/tracks.$trackID.tsx:255
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr "Groupe cette piste avec les autres pistes de la même compilation, indépendamment des noms d'artistes."
 
-#: src/routes/tracks.$trackID.tsx:272
+#: src/routes/tracks.$trackID.tsx:275
 msgid "Path"
 msgstr "Chemin du fichier"
 
-#: src/routes/tracks.$trackID.tsx:283
+#: src/routes/tracks.$trackID.tsx:286
 msgid "Save"
 msgstr "Enregistrer"
 
-#: src/routes/tracks.$trackID.tsx:288
+#: src/routes/tracks.$trackID.tsx:291
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "Cliquer sur \"enregistrer\" mettra uniquement à jour les données de la bibliothèque, mais ne les enregistrera pas dans le fichier d'origine."
