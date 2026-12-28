@@ -97,6 +97,23 @@ export function listMouseSelect(
   return selection;
 }
 
+function getSelectionBounds(
+  selection: Set<string>,
+  indexById: Map<string, number>,
+): [minIndex: number, maxIndex: number] {
+  let minIndex = -1;
+  let maxIndex = -1;
+
+  for (const id of selection) {
+    const idx = indexById.get(id);
+    if (idx === undefined) continue;
+    if (minIndex === -1 || idx < minIndex) minIndex = idx;
+    if (idx > maxIndex) maxIndex = idx;
+  }
+
+  return [minIndex, maxIndex];
+}
+
 /**
  * Data agnostic super-function able to retrieve the right user-selection based
  * on a list of item, and a * keyboard * event. Immutable.
@@ -107,16 +124,14 @@ export function listKeyboardSelect(
   list: Array<ListItem>,
   // The already selected IDs within the list of items
   selection: Set<string>,
+  // Precomputed ID -> index lookup map for O(1) index resolution
+  indexById: Map<string, number>,
   // The keyboard event
   event: KeyboardEvent,
 ): [Set<string>, scrollIndex: number | null] {
   if (list.length === 0) {
     return [selection, null];
   }
-
-  const firstSelectedTrackIndex = list.findIndex((track) =>
-    selection.has(track.id),
-  );
 
   switch (event.key) {
     case 'a':
@@ -129,6 +144,10 @@ export function listKeyboardSelect(
 
     case 'ArrowUp': {
       event.preventDefault();
+      const [firstSelectedTrackIndex] = getSelectionBounds(
+        selection,
+        indexById,
+      );
 
       const addedIndex =
         firstSelectedTrackIndex === -1
@@ -145,8 +164,9 @@ export function listKeyboardSelect(
 
     case 'ArrowDown': {
       event.preventDefault();
-      const lastSelectedTrackIndex = list.findLastIndex((track) =>
-        selection.has(track.id),
+      const [, lastSelectedTrackIndex] = getSelectionBounds(
+        selection,
+        indexById,
       );
 
       const addedIndex = Math.min(list.length - 1, lastSelectedTrackIndex + 1);
@@ -163,11 +183,17 @@ export function listKeyboardSelect(
       event.preventDefault();
       const addedIndex = 0;
 
-      if (event.shiftKey && firstSelectedTrackIndex !== -1) {
-        const range = list
-          .slice(0, firstSelectedTrackIndex + 1)
-          .map((item) => item.id);
-        return [new Set([...range, ...selection]), addedIndex];
+      if (event.shiftKey) {
+        const [firstSelectedTrackIndex] = getSelectionBounds(
+          selection,
+          indexById,
+        );
+        if (firstSelectedTrackIndex !== -1) {
+          const range = list
+            .slice(0, firstSelectedTrackIndex + 1)
+            .map((item) => item.id);
+          return [new Set([...range, ...selection]), addedIndex];
+        }
       }
 
       return [new Set([list[addedIndex].id]), addedIndex];
@@ -177,14 +203,17 @@ export function listKeyboardSelect(
       event.preventDefault();
       const addedIndex = list.length - 1;
 
-      if (event.shiftKey && firstSelectedTrackIndex !== -1) {
-        const lastSelectedTrackIndex = list.findLastIndex((track) =>
-          selection.has(track.id),
+      if (event.shiftKey) {
+        const [, lastSelectedTrackIndex] = getSelectionBounds(
+          selection,
+          indexById,
         );
-        const range = list
-          .slice(lastSelectedTrackIndex, list.length)
-          .map((item) => item.id);
-        return [new Set([...selection, ...range]), addedIndex];
+        if (lastSelectedTrackIndex !== -1) {
+          const range = list
+            .slice(lastSelectedTrackIndex, list.length)
+            .map((item) => item.id);
+          return [new Set([...selection, ...range]), addedIndex];
+        }
       }
 
       return [new Set([list[addedIndex].id]), addedIndex];

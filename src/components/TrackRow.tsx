@@ -26,8 +26,7 @@ type Props = {
   hasSelectedAbove?: boolean;
   track: Track;
   index: number;
-  setSize?: number;
-  posInSet?: number;
+  totalTracks?: number;
   isPlaying?: boolean;
   draggable?: boolean;
   simplified?: boolean;
@@ -40,8 +39,7 @@ export default function TrackRow(props: Props) {
     id,
     track,
     index,
-    setSize,
-    posInSet,
+    totalTracks,
     selected,
     draggable,
     onTrackSelect,
@@ -95,8 +93,8 @@ export default function TrackRow(props: Props) {
       // accessibility
       aria-disabled="false" // required
       aria-selected={selected}
-      aria-setsize={setSize}
-      aria-posinset={posInSet}
+      aria-setsize={totalTracks}
+      aria-posinset={totalTracks != null ? index + 1 : undefined}
       role="option" // technically already given by attributes, but that'll make the linter happy
       // styles
       {...stylex.props(

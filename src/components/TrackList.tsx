@@ -11,14 +11,7 @@ import {
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import Keybinding from 'react-keybinding-component';
 
@@ -97,34 +90,34 @@ export default function TrackList(props: Props) {
     return data.flatMap((group) => group.tracks);
   }, [data, layout]);
 
+  const trackIndexById = useMemo(
+    () => new Map(tracks.map((track, index) => [track.id, index])),
+    [tracks],
+  );
+
   const trackPlayingID = usePlayingTrackID();
   const { t } = useLingui();
 
-  const listId = useId();
   const [selectedTracks, setSelectedTracks] = useState<Set<string>>(new Set());
   const [activeTrackID, setActiveTrackID] = useState<string | null>(null);
-
-  const getTrackOptionId = useCallback(
-    (trackID: string) => `${listId}-track-${trackID}`,
-    [listId],
-  );
 
   const resolvedActiveTrackID = useMemo(() => {
     if (
       activeTrackID != null &&
       selectedTracks.has(activeTrackID) &&
-      tracks.some((track) => track.id === activeTrackID)
+      trackIndexById.has(activeTrackID)
     ) {
       return activeTrackID;
     }
 
-    return tracks.find((track) => selectedTracks.has(track.id))?.id ?? null;
-  }, [activeTrackID, selectedTracks, tracks]);
+    for (const id of selectedTracks) {
+      if (trackIndexById.has(id)) {
+        return id;
+      }
+    }
 
-  const activeTrackDomId =
-    resolvedActiveTrackID != null
-      ? getTrackOptionId(resolvedActiveTrackID)
-      : undefined;
+    return null;
+  }, [activeTrackID, selectedTracks, trackIndexById]);
 
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -161,18 +154,22 @@ export default function TrackList(props: Props) {
       void navigate({ to: '.', search: { jump_to_playing_track: false } });
       setSelectedTracks(new Set([trackPlayingID]));
 
-      const playingTrackIndex = tracks.findIndex(
-        (track) => track.id === trackPlayingID,
-      );
+      const playingTrackIndex = trackIndexById.get(trackPlayingID);
 
-      if (playingTrackIndex >= 0) {
+      if (playingTrackIndex !== undefined) {
         setTimeout(() => {
           // avoid conflict with scroll restoration
           virtualizer?.scrollToIndex(playingTrackIndex, { behavior: 'smooth' });
         }, 0);
       }
     }
-  }, [shouldJumpToPlayingTrack, trackPlayingID, navigate, tracks, virtualizer]);
+  }, [
+    shouldJumpToPlayingTrack,
+    trackPlayingID,
+    navigate,
+    trackIndexById,
+    virtualizer,
+  ]);
 
   /**
    * Helpers
@@ -195,15 +192,10 @@ export default function TrackList(props: Props) {
         return;
       }
 
-      const firstSelectedTrackIndex = tracks.findIndex((track) =>
-        selectedTracks.has(track.id),
-      );
-
       if (event.key === 'Enter') {
         event.preventDefault();
-        // Start playback at first selected track location
-        if (firstSelectedTrackIndex !== -1) {
-          onPlaybackStart(tracks[firstSelectedTrackIndex].id);
+        if (resolvedActiveTrackID != null) {
+          onPlaybackStart(resolvedActiveTrackID);
         }
         return;
       }
@@ -212,6 +204,7 @@ export default function TrackList(props: Props) {
       const [newSelection, scrollIndex] = listKeyboardSelect(
         tracks,
         selectedTracks,
+        trackIndexById,
         event,
       );
 
@@ -221,7 +214,14 @@ export default function TrackList(props: Props) {
         virtualizer?.scrollToIndex(scrollIndex);
       }
     },
-    [selectedTracks, tracks, virtualizer, onPlaybackStart],
+    [
+      selectedTracks,
+      resolvedActiveTrackID,
+      tracks,
+      trackIndexById,
+      virtualizer,
+      onPlaybackStart,
+    ],
   );
 
   /**
@@ -482,8 +482,7 @@ export default function TrackList(props: Props) {
           tracks={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
-          activeTrackDomId={activeTrackDomId}
-          getTrackOptionId={getTrackOptionId}
+          activeTrackID={resolvedActiveTrackID}
           reorderable={reorderable}
           initialOffset={getScrollPosition()}
           onReorder={onReorder}
@@ -498,8 +497,7 @@ export default function TrackList(props: Props) {
           trackGroups={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
-          activeTrackDomId={activeTrackDomId}
-          getTrackOptionId={getTrackOptionId}
+          activeTrackID={resolvedActiveTrackID}
           initialOffset={getScrollPosition()}
           showArtistInTitle={showArtistInTitle || undefined}
           onTrackSelect={onTrackSelect}

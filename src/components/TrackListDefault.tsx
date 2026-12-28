@@ -31,8 +31,7 @@ type Props = {
   tracks: Track[];
   reorderable?: boolean;
   selectedTracks: Set<string>;
-  activeTrackDomId?: string;
-  getTrackOptionId: (trackID: string) => string;
+  activeTrackID: string | null;
   initialOffset: number;
   rowHeight: number;
   onReorder?: (tracks: Track[]) => void;
@@ -44,8 +43,7 @@ export default function TrackListDefault(props: Props) {
     tracks,
     reorderable,
     selectedTracks,
-    activeTrackDomId,
-    getTrackOptionId,
+    activeTrackID,
     initialOffset,
     rowHeight,
     onReorder,
@@ -55,6 +53,7 @@ export default function TrackListDefault(props: Props) {
   } = props;
 
   const { t } = useLingui();
+  const listId = useId();
 
   const trackPlayingID = usePlayingTrackID();
   const innerScrollableRef = useRef<HTMLDivElement>(null);
@@ -125,7 +124,9 @@ export default function TrackListDefault(props: Props) {
         tabIndex={0}
         aria-multiselectable="true"
         aria-label={t`Track list`}
-        aria-activedescendant={activeTrackDomId}
+        aria-activedescendant={
+          activeTrackID != null ? `${listId}-${activeTrackID}` : undefined
+        }
       >
         {/* The large inner element to hold all of the items */}
         <ul
@@ -144,13 +145,12 @@ export default function TrackListDefault(props: Props) {
               return (
                 <TrackRow
                   key={virtualItem.key}
-                  id={getTrackOptionId(track.id)}
+                  id={`${listId}-${track.id}`}
                   selected={selectedTracks.has(track.id)}
                   track={track}
                   isPlaying={trackPlayingID === track.id}
                   index={virtualItem.index}
-                  setSize={tracks.length}
-                  posInSet={virtualItem.index + 1}
+                  totalTracks={tracks.length}
                   onTrackSelect={onTrackSelect}
                   onContextMenu={onContextMenu}
                   onPlaybackStart={onPlaybackStart}

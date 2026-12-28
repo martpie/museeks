@@ -163,6 +163,7 @@ function ViewPlaylists() {
       sideNav={
         <SideNav
           title={t`Playlists`}
+          activeId={childPlaylistMatch?.params.playlistID}
           actions={
             <ButtonIcon
               icon="plus"

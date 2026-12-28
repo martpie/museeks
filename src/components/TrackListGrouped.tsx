@@ -1,6 +1,6 @@
 import { Plural, useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
-import { useImperativeHandle, useRef } from 'react';
+import { useId, useImperativeHandle, useRef } from 'react';
 
 import Scrollable from '../elements/Scrollable';
 import type { TrackGroup } from '../generated/typings';
@@ -21,8 +21,7 @@ type Props = {
   ref: React.RefObject<TrackListVirtualizer | null>;
   trackGroups: TrackGroup[];
   selectedTracks: Set<string>;
-  activeTrackDomId?: string;
-  getTrackOptionId: (trackID: string) => string;
+  activeTrackID: string | null;
   initialOffset: number;
   rowHeight: number;
   showArtistInTitle?: boolean;
@@ -32,12 +31,13 @@ export default function TrackListGroupedLayout(props: Props) {
   const {
     ref,
     trackGroups,
-    activeTrackDomId,
+    activeTrackID,
     rowHeight,
     showArtistInTitle,
     ...rest
   } = props;
   const { t } = useLingui();
+  const listId = useId();
 
   const tracks = useAllTracks(trackGroups);
 
@@ -49,16 +49,15 @@ export default function TrackListGroupedLayout(props: Props) {
     return {
       scrollElement: innerScrollableRef.current,
       scrollToIndex: (index: number) => {
-        if (innerScrollableRef.current) {
-          const track = tracks[index];
-          // not super idiomatic, but works eh
+        const track = tracks[index];
+        if (track) {
           document
-            .querySelector(`[data-track-id="${track.id}"]`)
+            .getElementById(`${listId}-${track.id}`)
             ?.scrollIntoView({ block: 'nearest' });
         }
       },
     } satisfies TrackListVirtualizer;
-  }, [tracks]);
+  }, [tracks, listId]);
 
   return (
     <Scrollable
@@ -67,13 +66,16 @@ export default function TrackListGroupedLayout(props: Props) {
       tabIndex={0}
       aria-label={t`Track list`}
       aria-multiselectable="true"
-      aria-activedescendant={activeTrackDomId}
+      aria-activedescendant={
+        activeTrackID != null ? `${listId}-${activeTrackID}` : undefined
+      }
     >
       {trackGroups.map((tracksGroup) => {
         return (
           <TrackListGroup
             // Label should be unique due to how the tracks are grouped from get_artist_tracks()
             key={tracksGroup.label}
+            listId={listId}
             tracksGroup={tracksGroup}
             rowHeight={rowHeight}
             showArtistInTitle={showArtistInTitle}
@@ -86,17 +88,17 @@ export default function TrackListGroupedLayout(props: Props) {
 }
 
 type TrackListGroupProps = {
+  listId: string;
   tracksGroup: TrackGroup;
   selectedTracks: Set<string>;
-  getTrackOptionId: (trackID: string) => string;
   rowHeight: number;
   showArtistInTitle?: boolean;
 } & TrackRowEvents;
 
 function TrackListGroup(props: TrackListGroupProps) {
   const {
+    listId,
     selectedTracks,
-    getTrackOptionId,
     rowHeight,
     showArtistInTitle,
     onTrackSelect,
@@ -135,7 +137,7 @@ function TrackListGroup(props: TrackListGroupProps) {
           return (
             <TrackRow
               key={track.id}
-              id={getTrackOptionId(track.id)}
+              id={`${listId}-${track.id}`}
               selected={selectedTracks.has(track.id)}
               track={track}
               isPlaying={trackPlayingID === track.id}

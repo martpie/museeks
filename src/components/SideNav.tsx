@@ -1,25 +1,38 @@
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import * as stylex from '@stylexjs/stylex';
+import { useNavigate } from '@tanstack/react-router';
 import { groupBy } from 'lodash-es';
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 
 import Flexbox from '../elements/Flexbox';
 import Scrollable from '../elements/Scrollable';
 import { stripAccents } from '../lib/utils-library';
 import type { SideNavLinkProps } from './SideNavLink';
 
+export const SideNavIdContext = createContext<string | null>(null);
+
 type Props = {
   children: Array<React.ReactElement<SideNavLinkProps>>;
   title: string;
+  activeId?: string;
   actions?: React.ReactNode;
   bottomContent?: React.ReactNode;
 };
 
 export default function SideNav(props: Props) {
+  const { activeId } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const navId = useId();
+  const navigate = useNavigate();
 
-  // Let's group the children by first character
-  const groupedChildren = useMemo(() => {
+  // Group children by first character and precompute flat order + O(1) lookup map
+  const { groupedChildren, orderedItems, itemIndexById } = useMemo(() => {
     const groups = groupBy(props.children, (child) => {
       const stripped = stripAccents(child.props.label[0]).toUpperCase();
       const code = stripped.charCodeAt(0);
@@ -28,8 +41,38 @@ export default function SideNav(props: Props) {
       return code >= 65 && code <= 90 ? stripped : '#';
     });
 
-    return groups;
-  }, [props.children]);
+    const items: Array<{
+      id: string;
+      linkOptions: SideNavLinkProps['linkOptions'];
+    }> = [];
+
+    for (const group of Object.values(groups)) {
+      for (const child of group) {
+        items.push({
+          id: child.props.id,
+          linkOptions: child.props.linkOptions,
+        });
+      }
+    }
+
+    if (
+      React.isValidElement<SideNavLinkProps>(props.bottomContent) &&
+      'linkOptions' in props.bottomContent.props
+    ) {
+      items.push({
+        id: props.bottomContent.props.id,
+        linkOptions: props.bottomContent.props.linkOptions,
+      });
+    }
+
+    const indexById = new Map(items.map((item, index) => [item.id, index]));
+
+    return {
+      groupedChildren: groups,
+      orderedItems: items,
+      itemIndexById: indexById,
+    };
+  }, [props.children, props.bottomContent]);
 
   const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('a') !== null) {
@@ -55,18 +98,14 @@ export default function SideNav(props: Props) {
         return;
       }
 
-      const links = Array.from(
-        event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]'),
-      );
-      if (links.length === 0) {
+      if (orderedItems.length === 0) {
         return;
       }
 
       event.preventDefault();
 
-      const activeIndex = links.findIndex(
-        (link) => link.dataset.status === 'active',
-      );
+      const activeIndex =
+        activeId != null ? (itemIndexById.get(activeId) ?? -1) : -1;
 
       let nextIndex: number;
       switch (event.key) {
@@ -74,7 +113,7 @@ export default function SideNav(props: Props) {
           nextIndex =
             activeIndex === -1
               ? 0
-              : Math.min(links.length - 1, activeIndex + 1);
+              : Math.min(orderedItems.length - 1, activeIndex + 1);
           break;
         case 'ArrowUp':
           nextIndex = activeIndex === -1 ? 0 : Math.max(0, activeIndex - 1);
@@ -83,18 +122,19 @@ export default function SideNav(props: Props) {
           nextIndex = 0;
           break;
         case 'End':
-          nextIndex = links.length - 1;
+          nextIndex = orderedItems.length - 1;
           break;
       }
 
-      const targetLink = links[nextIndex];
-      if (targetLink && nextIndex !== activeIndex) {
-        targetLink.click();
-        targetLink.scrollIntoView({ block: 'nearest' });
-        event.currentTarget.focus();
+      const target = orderedItems[nextIndex];
+      if (target && nextIndex !== activeIndex) {
+        void navigate(target.linkOptions);
+        document
+          .getElementById(`${navId}-${target.id}`)
+          ?.scrollIntoView({ block: 'nearest' });
       }
     },
-    [],
+    [activeId, itemIndexById, navigate, navId, orderedItems],
   );
 
   return (
@@ -103,33 +143,35 @@ export default function SideNav(props: Props) {
         <h4 {...stylex.props(styles.title)}>{props.title}</h4>
         <div {...stylex.props(styles.actions)}>{props.actions}</div>
       </Flexbox>
-      <Scrollable
-        ref={scrollRef}
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        xstyle={styles.scrollable}
-      >
-        <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
-          <NavigationMenu.List {...stylex.props(styles.content)}>
-            {Object.entries(groupedChildren).map(([letter, children]) => {
-              return (
-                <React.Fragment key={letter}>
-                  <h5 {...stylex.props(styles.letter)}>{letter}</h5>
-                  <div {...stylex.props(styles.items)}>{children}</div>
-                </React.Fragment>
-              );
-            })}
-            {props.bottomContent && (
-              <>
-                {/** should probably be a prop */}
-                <div {...stylex.props(styles.letter)}>///</div>
-                {props.bottomContent}
-              </>
-            )}
-          </NavigationMenu.List>
-        </NavigationMenu.Root>
-      </Scrollable>
+      <SideNavIdContext value={navId}>
+        <Scrollable
+          ref={scrollRef}
+          tabIndex={0}
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          xstyle={styles.scrollable}
+        >
+          <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
+            <NavigationMenu.List {...stylex.props(styles.content)}>
+              {Object.entries(groupedChildren).map(([letter, children]) => {
+                return (
+                  <React.Fragment key={letter}>
+                    <h5 {...stylex.props(styles.letter)}>{letter}</h5>
+                    <div {...stylex.props(styles.items)}>{children}</div>
+                  </React.Fragment>
+                );
+              })}
+              {props.bottomContent && (
+                <>
+                  {/** should probably be a prop */}
+                  <div {...stylex.props(styles.letter)}>///</div>
+                  {props.bottomContent}
+                </>
+              )}
+            </NavigationMenu.List>
+          </NavigationMenu.Root>
+        </Scrollable>
+      </SideNavIdContext>
     </div>
   );
 }

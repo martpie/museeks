@@ -113,7 +113,7 @@ msgid "Library"
 msgstr "Library"
 
 #: src/components/Navigation.tsx:54
-#: src/routes/artists.tsx:64
+#: src/routes/artists.tsx:77
 #: src/routes/settings.ui.tsx:148
 msgid "Artists"
 msgstr "Artists"
@@ -176,8 +176,8 @@ msgstr "Search library"
 msgid "Clear search"
 msgstr "Clear search"
 
-#: src/components/SideNavLink.tsx:62
-#: src/components/SideNavLink.tsx:132
+#: src/components/SideNavLink.tsx:64
+#: src/components/SideNavLink.tsx:134
 msgid "Rename"
 msgstr "Rename"
 
@@ -257,14 +257,14 @@ msgstr "Cancel"
 msgid "Remove"
 msgstr "Remove"
 
-#: src/components/TrackListDefault.tsx:127
-#: src/components/TrackListGrouped.tsx:68
+#: src/components/TrackListDefault.tsx:126
+#: src/components/TrackListGrouped.tsx:67
 msgid "Track list"
 msgstr "Track list"
 
 #. placeholder {0}: props.count
 #. placeholder {0}: tracks.length
-#: src/components/TrackListGrouped.tsx:128
+#: src/components/TrackListGrouped.tsx:130
 #: src/components/TrackListStatus.tsx:11
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
@@ -331,7 +331,7 @@ msgstr "Volume"
 msgid "Application main content"
 msgstr "Application main content"
 
-#: src/routes/artists.tsx:70
+#: src/routes/artists.tsx:84
 msgid "Compilations"
 msgstr "Compilations"
 
@@ -373,7 +373,7 @@ msgstr "create one now"
 msgid "No playlist selected"
 msgstr "No playlist selected"
 
-#: src/routes/playlists.tsx:170
+#: src/routes/playlists.tsx:171
 msgid "New Playlist"
 msgstr "New Playlist"
 

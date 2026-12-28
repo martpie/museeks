@@ -113,7 +113,7 @@ msgid "Library"
 msgstr "Библиотека"
 
 #: src/components/Navigation.tsx:54
-#: src/routes/artists.tsx:64
+#: src/routes/artists.tsx:77
 #: src/routes/settings.ui.tsx:148
 msgid "Artists"
 msgstr "Исполнители"
@@ -176,8 +176,8 @@ msgstr ""
 msgid "Clear search"
 msgstr ""
 
-#: src/components/SideNavLink.tsx:62
-#: src/components/SideNavLink.tsx:132
+#: src/components/SideNavLink.tsx:64
+#: src/components/SideNavLink.tsx:134
 msgid "Rename"
 msgstr "Переименовать"
 
@@ -257,14 +257,14 @@ msgstr "Отмена"
 msgid "Remove"
 msgstr "Удалить"
 
-#: src/components/TrackListDefault.tsx:127
-#: src/components/TrackListGrouped.tsx:68
+#: src/components/TrackListDefault.tsx:126
+#: src/components/TrackListGrouped.tsx:67
 msgid "Track list"
 msgstr ""
 
 #. placeholder {0}: props.count
 #. placeholder {0}: tracks.length
-#: src/components/TrackListGrouped.tsx:128
+#: src/components/TrackListGrouped.tsx:130
 #: src/components/TrackListStatus.tsx:11
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# трек} few {# трека} many {# треков}}"
@@ -331,7 +331,7 @@ msgstr "Громкость"
 msgid "Application main content"
 msgstr ""
 
-#: src/routes/artists.tsx:70
+#: src/routes/artists.tsx:84
 msgid "Compilations"
 msgstr ""
 
@@ -373,7 +373,7 @@ msgstr "создать сейчас"
 msgid "No playlist selected"
 msgstr "Плейлист не выбран"
 
-#: src/routes/playlists.tsx:170
+#: src/routes/playlists.tsx:171
 msgid "New Playlist"
 msgstr "Новый плейлист"
 
