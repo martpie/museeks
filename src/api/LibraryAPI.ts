@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import { ask } from '@tauri-apps/plugin-dialog';
 
 import ConfigBridge from '../lib/bridge-config';
 import DatabaseBridge from '../lib/bridge-database';
@@ -55,6 +56,29 @@ async function scan(
       refresh: { current: 0, total: 0 },
     });
   }
+}
+
+/**
+ * Ask the user to confirm before refreshing all track tags from disk.
+ * Returns true if the refresh ran.
+ */
+async function confirmAndRefresh(): Promise<boolean> {
+  const confirmed = await ask(
+    t`All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset.`,
+    {
+      title: t`Refresh all tracks?`,
+      kind: 'warning',
+      cancelLabel: t`Cancel`,
+      okLabel: t`Refresh`,
+    },
+  );
+
+  if (confirmed) {
+    await scan(true);
+    return true;
+  }
+
+  return false;
 }
 
 async function addLibraryFolders(paths: Array<string>): Promise<void> {
@@ -143,6 +167,7 @@ function setTracksStatus(status?: TrackListStatusInfo): void {
 const LibraryAPI = {
   search,
   scan,
+  confirmAndRefresh,
   addLibraryFolders,
   removeLibraryFolder,
   setRefresh,

@@ -2,6 +2,7 @@ import type {
   Artist,
   Playlist,
   ScanResult,
+  ScanStatus,
   Track,
   TrackGroup,
 } from '../../generated/typings';
@@ -96,6 +97,11 @@ const MOCK_ARTIST_GROUPS: Record<string, Array<TrackGroup>> = {
 let tracks: Array<Track> = [];
 let playlists: Array<Playlist> = [];
 let nextPlaylistId = 0;
+let scanStatus: ScanStatus = {
+  version: 1,
+  current_version: 1,
+  pending_changes: [],
+};
 
 class DatabaseBridge implements DatabaseBridgeInterface {
   async getAllTracks(): Promise<Array<Track>> {
@@ -118,9 +124,17 @@ class DatabaseBridge implements DatabaseBridgeInterface {
 
   async importTracks(
     _importPaths: Array<string>,
-    _refresh = false,
+    refresh = false,
   ): Promise<ScanResult> {
     tracks = MOCK_TRACKS;
+
+    if (refresh) {
+      scanStatus = {
+        version: scanStatus.current_version,
+        current_version: scanStatus.current_version,
+        pending_changes: [],
+      };
+    }
 
     return {
       playlist_count: 0,
@@ -204,7 +218,16 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     tracks = [];
     playlists = [];
     nextPlaylistId = 0;
+    scanStatus = {
+      version: 1,
+      current_version: 1,
+      pending_changes: [],
+    };
     return null;
+  }
+
+  async getScanStatus(): Promise<ScanStatus> {
+    return scanStatus;
   }
 }
 

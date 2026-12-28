@@ -78,6 +78,8 @@ pub struct Config {
     pub wayland_compat: bool,
     #[serde(default)]
     pub menu_bar_visible: bool,
+    #[serde(default)]
+    pub dismissed_scan_version: u32,
 }
 
 pub const SYSTEM_THEME: &str = "__system";
@@ -105,6 +107,7 @@ impl Default for Config {
             track_view_density: TrackViewDensity::Normal,
             wayland_compat: false,
             menu_bar_visible: false,
+            dismissed_scan_version: 0,
         }
     }
 }

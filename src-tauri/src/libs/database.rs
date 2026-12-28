@@ -5,6 +5,7 @@ use sqlx::{Connection, SqliteConnection};
 use std::path::PathBuf;
 
 use super::error::AnyResult;
+use super::migrations;
 use super::playlist::Playlist;
 use super::track::{Artist, Track, TrackGroup, fold_ascii, normalize_album_artist_sort};
 
@@ -515,5 +516,15 @@ impl DB {
             .await?;
 
         Ok(())
+    }
+
+    /** Return the database's library scan status from `app_meta`. */
+    pub async fn get_scan_status(&mut self) -> AnyResult<migrations::ScanStatus> {
+        migrations::get_scan_status(&mut self.connection).await
+    }
+
+    /** Update the database's library scan version in `app_meta`. */
+    pub async fn set_scan_version(&mut self, version: u32) -> AnyResult<()> {
+        migrations::set_scan_version(&mut self.connection, version).await
     }
 }

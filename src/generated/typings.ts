@@ -2,7 +2,7 @@
 
 export type Artist = { label: string, sort_as: string, };
 
-export type Config = { language: string, theme: string, ui_accent_color: string | null, audio_volume: number, audio_playback_rate: number | null, audio_follow_playing_track: boolean, audio_muted: boolean, audio_shuffle: boolean, audio_repeat: Repeat, default_view: DefaultView, library_sort_by: SortBy, library_sort_order: SortOrder, library_folders: Array<string>, library_autorefresh: boolean, sleepblocker: boolean, auto_update_checker: boolean, notifications: boolean, track_view_density: TrackViewDensity, wayland_compat: boolean, menu_bar_visible: boolean, };
+export type Config = { language: string, theme: string, ui_accent_color: string | null, audio_volume: number, audio_playback_rate: number | null, audio_follow_playing_track: boolean, audio_muted: boolean, audio_shuffle: boolean, audio_repeat: Repeat, default_view: DefaultView, library_sort_by: SortBy, library_sort_order: SortOrder, library_folders: Array<string>, library_autorefresh: boolean, sleepblocker: boolean, auto_update_checker: boolean, notifications: boolean, track_view_density: TrackViewDensity, wayland_compat: boolean, menu_bar_visible: boolean, dismissed_scan_version: number, };
 
 export type DefaultView = "Library" | "Artists" | "Playlists";
 
@@ -17,11 +17,19 @@ export type Playlist = { id: string, name: string, tracks: Array<string>, import
 export type Repeat = "All" | "One" | "None";
 
 /**
+ * Identifies a scanner improvement that existing libraries benefit from re-scanning.
+ * Adding a variant here requires adding its translated label in `src/lib/scan-versions.ts`.
+ */
+export type ScanChange = "04_add_album_artist_sort_column";
+
+/**
  * Scan progress
  */
 export type ScanProgress = { current: number, total: number, };
 
 export type ScanResult = { track_count: number, track_failures: number, playlist_count: number, playlist_failures: number, };
+
+export type ScanStatus = { version: number, current_version: number, pending_changes: Array<ScanChange>, };
 
 export type SortBy = "Artist" | "Album" | "Title" | "Duration" | "Genre";
 

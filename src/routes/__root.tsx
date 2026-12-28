@@ -1,9 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
 import { createRootRoute, Outlet, useLocation } from '@tanstack/react-router';
+import { ask } from '@tauri-apps/plugin-dialog';
 import { info } from '@tauri-apps/plugin-log';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
+import LibraryAPI from '../api/LibraryAPI';
 import SettingsAPI from '../api/SettingsAPI';
 import AppEvents from '../components/AppEvents';
 import DropzoneImport from '../components/DropzoneImport';
@@ -17,8 +19,10 @@ import Navigation from '../components/Navigation';
 import PlayerEvents from '../components/PlayerEvents';
 import Toasts from '../components/Toasts';
 import useInvalidate from '../hooks/useInvalidate';
-import { configQuery } from '../lib/queries';
+import ConfigBridge from '../lib/bridge-config';
+import { configQuery, scanStatusQuery } from '../lib/queries';
 import queryClient from '../lib/query-client';
+import { SCAN_CHANGE_LABELS } from '../lib/scan-versions';
 import { logAndNotifyError } from '../lib/utils';
 
 type Search = {
@@ -48,12 +52,55 @@ export const Route = createRootRoute({
 
 function ViewRoot() {
   const invalidate = useInvalidate();
-  const { t } = useLingui();
+  const { i18n, t } = useLingui();
+  const hasCheckedScanVersion = useRef(false);
 
   useEffect(() => {
     // If the app imported tracks, we need to refresh route data, but it seems invalidate is not super stable
     SettingsAPI.init(invalidate).catch(logAndNotifyError);
   }, [invalidate]);
+
+  useEffect(() => {
+    if (hasCheckedScanVersion.current) {
+      return;
+    }
+    hasCheckedScanVersion.current = true;
+
+    async function checkScanStatus() {
+      const [scanStatus, dismissedScanVersion] = await Promise.all([
+        queryClient.ensureQueryData(scanStatusQuery),
+        ConfigBridge.get('dismissed_scan_version'),
+      ]);
+
+      if (
+        scanStatus.pending_changes.length > 0 &&
+        dismissedScanVersion < scanStatus.current_version
+      ) {
+        const reasons = scanStatus.pending_changes
+          .map((change) => i18n._(SCAN_CHANGE_LABELS[change]))
+          .join(', ');
+
+        const shouldRefresh = await ask(
+          `${t`Library refresh recommended to pick up newer metadata (${reasons}).`} ${t`You can always refresh later from Settings.`}`,
+          {
+            title: t`Library update available`,
+            kind: 'info',
+            okLabel: t`Refresh`,
+            cancelLabel: t`Later`,
+          },
+        );
+
+        if (shouldRefresh) {
+          const refreshed = await LibraryAPI.confirmAndRefresh();
+          if (refreshed) {
+            await invalidate();
+          }
+        }
+      }
+    }
+
+    checkScanStatus().catch(logAndNotifyError);
+  }, [i18n, invalidate, t]);
 
   // Log each navigation to the console for debug purposes
   const location = useLocation();

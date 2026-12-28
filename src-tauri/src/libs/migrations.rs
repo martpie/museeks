@@ -1,7 +1,76 @@
+use serde::{Deserialize, Serialize};
 use sqlx::{Connection, SqliteConnection};
+use ts_rs::TS;
 
 use super::error::AnyResult;
 use super::track::normalize_album_artist_sort;
+
+/// Identifies a scanner improvement that existing libraries benefit from re-scanning.
+/// Adding a variant here requires adding its translated label in `src/lib/scan-versions.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/typings.ts")]
+pub enum ScanChange {
+    /// Migration 04: `ALBUMARTISTSORT` / `ARTISTSORT` tags for better artist sorting
+    #[serde(rename = "04_add_album_artist_sort_column")]
+    M04AlbumArtistSort,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../src/generated/typings.ts")]
+pub struct ScanStatus {
+    pub version: u32,
+    pub current_version: u32,
+    pub pending_changes: Vec<ScanChange>,
+}
+
+/// Ordered history of scanner changes (version -> change).
+/// Bump `CURRENT_SCAN_VERSION` whenever a new entry is appended.
+const SCAN_CHANGES: &[(u32, ScanChange)] = &[
+    // Migration 04: album_artist_sort column + ALBUMARTISTSORT / ARTISTSORT tags
+    (1, ScanChange::M04AlbumArtistSort),
+];
+
+pub const CURRENT_SCAN_VERSION: u32 = 1;
+
+const SCAN_VERSION_KEY: &str = "scan_version";
+
+pub async fn get_scan_version(connection: &mut SqliteConnection) -> AnyResult<u32> {
+    let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_meta WHERE key = ?")
+        .bind(SCAN_VERSION_KEY)
+        .fetch_optional(connection)
+        .await?;
+
+    Ok(value.and_then(|v| v.parse::<u32>().ok()).unwrap_or(0))
+}
+
+pub async fn get_scan_status(connection: &mut SqliteConnection) -> AnyResult<ScanStatus> {
+    let version = get_scan_version(connection).await?;
+    let pending_changes = SCAN_CHANGES
+        .iter()
+        .filter(|(change_version, _)| *change_version > version)
+        .map(|(_, change)| *change)
+        .collect();
+
+    Ok(ScanStatus {
+        version,
+        current_version: CURRENT_SCAN_VERSION,
+        pending_changes,
+    })
+}
+
+pub async fn set_scan_version(connection: &mut SqliteConnection, version: u32) -> AnyResult<()> {
+    sqlx::query(
+        "INSERT INTO app_meta (key, value)
+         VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(SCAN_VERSION_KEY)
+    .bind(version.to_string())
+    .execute(connection)
+    .await?;
+
+    Ok(())
+}
 
 /// Apply all SQLite schema migrations and any interleaved Rust data backfills.
 pub async fn run_migrations(connection: &mut SqliteConnection) -> AnyResult<()> {
@@ -13,8 +82,18 @@ pub async fn run_migrations(connection: &mut SqliteConnection) -> AnyResult<()> 
     // Backfill album_artist_sort for pre-existing rows using the same normalization as scans
     backfill_album_artist_sort(connection).await?;
 
-    // Apply any subsequent migrations (05+)
+    // Apply any subsequent migrations (05+, including app_meta table)
     migrator.run_direct(None, connection, false).await?;
+
+    // Fresh / empty databases have no outdated tracks, so mark them as current
+    // to avoid showing a "refresh recommended" notice on first install.
+    let has_tracks: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM tracks)")
+        .fetch_one(&mut *connection)
+        .await?;
+
+    if !has_tracks {
+        set_scan_version(connection, CURRENT_SCAN_VERSION).await?;
+    }
 
     Ok(())
 }
@@ -52,4 +131,15 @@ async fn backfill_album_artist_sort(connection: &mut SqliteConnection) -> AnyRes
     tx.commit().await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn current_scan_version_matches_latest_change() {
+        let latest = SCAN_CHANGES.last().map(|(v, _)| *v).unwrap_or(0);
+        assert_eq!(CURRENT_SCAN_VERSION, latest);
+    }
 }

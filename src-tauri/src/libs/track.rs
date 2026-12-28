@@ -133,12 +133,17 @@ pub(crate) fn fold_ascii(input: &str) -> String {
 pub(crate) fn resolve_album_artist_and_sort(
     album_artist_tag: Option<&str>,
     album_artist_sort_tag: Option<&str>,
+    track_artist_sort_tag: Option<&str>,
     artists: &[String],
 ) -> (String, String) {
-    // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
-    let album_artist = album_artist_tag
+    let explicit_album_artist = album_artist_tag
         .filter(|s| !s.trim().is_empty())
-        .map(|s| s.trim().to_string())
+        .map(|s| s.trim().to_string());
+
+    let has_explicit_album_artist = explicit_album_artist.is_some();
+
+    // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
+    let album_artist = explicit_album_artist
         .or_else(|| {
             artists
                 .iter()
@@ -147,9 +152,20 @@ pub(crate) fn resolve_album_artist_and_sort(
         })
         .unwrap_or_else(|| "Unknown Artist".to_string());
 
+    // Use ALBUMARTISTSORT when present; if ALBUMARTIST was absent and we fell back
+    // to TrackArtist, also fall back to ARTISTSORT before normalizing.
     let album_artist_sort = album_artist_sort_tag
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.trim().to_string())
+        .or_else(|| {
+            if has_explicit_album_artist {
+                None
+            } else {
+                track_artist_sort_tag
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|s| s.trim().to_string())
+            }
+        })
         .unwrap_or_else(|| normalize_album_artist_sort(&album_artist));
 
     (album_artist, album_artist_sort)
@@ -193,6 +209,7 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
             let (album_artist, album_artist_sort) = resolve_album_artist_and_sort(
                 tag.get_string(ItemKey::AlbumArtist),
                 tag.get_string(ItemKey::AlbumArtistSortOrder),
+                tag.get_string(ItemKey::TrackArtistSortOrder),
                 &artists,
             );
 

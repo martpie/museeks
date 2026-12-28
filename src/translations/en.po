@@ -14,21 +14,42 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:37
+#: src/api/LibraryAPI.ts:38
 msgid "{0} track(s) were refreshed."
 msgstr "{0} track(s) were refreshed."
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:38
+#: src/api/LibraryAPI.ts:39
 msgid "{0} track(s) were added to the library."
 msgstr "{0} track(s) were added to the library."
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:45
+#: src/api/LibraryAPI.ts:46
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} playlist(s) were added to the library."
 
-#: src/api/LibraryAPI.ts:106
+#: src/api/LibraryAPI.ts:67
+msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
+msgstr "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
+
+#: src/api/LibraryAPI.ts:69
+msgid "Refresh all tracks?"
+msgstr "Refresh all tracks?"
+
+#: src/api/LibraryAPI.ts:71
+#: src/components/TrackList.tsx:422
+#: src/routes/settings.library.tsx:170
+#: src/routes/tracks.$trackID.tsx:283
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/api/LibraryAPI.ts:72
+#: src/routes/__root.tsx:88
+#: src/routes/settings.library.tsx:115
+msgid "Refresh"
+msgstr "Refresh"
+
+#: src/api/LibraryAPI.ts:130
 msgid "Library was reset"
 msgstr "Library was reset"
 
@@ -245,15 +266,8 @@ msgstr "Are you sure you want to remove {0} track(s) from your library?"
 msgid "Remove tracks"
 msgstr "Remove tracks"
 
-#: src/components/TrackList.tsx:422
-#: src/routes/settings.library.tsx:100
-#: src/routes/settings.library.tsx:145
-#: src/routes/tracks.$trackID.tsx:283
-msgid "Cancel"
-msgstr "Cancel"
-
 #: src/components/TrackList.tsx:423
-#: src/routes/settings.library.tsx:64
+#: src/routes/settings.library.tsx:80
 msgid "Remove"
 msgstr "Remove"
 
@@ -327,7 +341,28 @@ msgstr "Your search returned no results"
 msgid "Volume"
 msgstr "Volume"
 
-#: src/routes/__root.tsx:82
+#: src/lib/scan-versions.ts:11
+msgid "better artist sorting"
+msgstr "better artist sorting"
+
+#: src/routes/__root.tsx:84
+#: src/routes/settings.library.tsx:126
+msgid "Library refresh recommended to pick up newer metadata ({reasons})."
+msgstr "Library refresh recommended to pick up newer metadata ({reasons})."
+
+#: src/routes/__root.tsx:84
+msgid "You can always refresh later from Settings."
+msgstr "You can always refresh later from Settings."
+
+#: src/routes/__root.tsx:86
+msgid "Library update available"
+msgstr "Library update available"
+
+#: src/routes/__root.tsx:89
+msgid "Later"
+msgstr "Later"
+
+#: src/routes/__root.tsx:129
 msgid "Application main content"
 msgstr "Application main content"
 
@@ -437,73 +472,68 @@ msgstr "Follow playing track"
 msgid "Automatically follow the currently playing track (only when the app is not focused)"
 msgstr "Automatically follow the currently playing track (only when the app is not focused)"
 
-#: src/routes/settings.library.tsx:48
+#: src/routes/settings.library.tsx:64
 msgid "Files"
 msgstr "Files"
 
-#: src/routes/settings.library.tsx:52
+#: src/routes/settings.library.tsx:68
 msgid "There are no folders in your library."
 msgstr "There are no folders in your library."
 
-#: src/routes/settings.library.tsx:84
+#: src/routes/settings.library.tsx:100
 msgid "Add folder"
 msgstr "Add folder"
 
-#: src/routes/settings.library.tsx:90
+#: src/routes/settings.library.tsx:106
 msgid "Scan"
 msgstr "Scan"
 
-#: src/routes/settings.library.tsx:96
-msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
-msgstr "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
-
-#: src/routes/settings.library.tsx:98
-msgid "Refresh all tracks?"
-msgstr "Refresh all tracks?"
-
-#: src/routes/settings.library.tsx:101
-#: src/routes/settings.library.tsx:111
-msgid "Refresh"
-msgstr "Refresh"
-
-#: src/routes/settings.library.tsx:109
+#: src/routes/settings.library.tsx:113
 msgid "Force the refresh of all tracks tags"
 msgstr "Force the refresh of all tracks tags"
 
-#: src/routes/settings.library.tsx:115
+#: src/routes/settings.library.tsx:119
 msgid "<0>.m3u</0> files will also be imported as playlists."
 msgstr "<0>.m3u</0> files will also be imported as playlists."
 
-#: src/routes/settings.library.tsx:122
+#: src/routes/settings.library.tsx:136
+msgid "Remind me on startup"
+msgstr "Remind me on startup"
+
+#: src/routes/settings.library.tsx:138
+msgid "Don't remind me on startup"
+msgstr "Don't remind me on startup"
+
+#: src/routes/settings.library.tsx:147
 msgid "Automatically refresh library on startup"
 msgstr "Automatically refresh library on startup"
 
-#: src/routes/settings.library.tsx:129
+#: src/routes/settings.library.tsx:154
 msgid "Danger zone"
 msgstr "Danger zone"
 
-#: src/routes/settings.library.tsx:132
+#: src/routes/settings.library.tsx:157
 msgid "Delete all tracks and playlists from Museeks."
 msgstr "Delete all tracks and playlists from Museeks."
 
-#: src/routes/settings.library.tsx:137
+#: src/routes/settings.library.tsx:162
 msgid "Fully reset the library"
 msgstr "Fully reset the library"
 
-#: src/routes/settings.library.tsx:141
+#: src/routes/settings.library.tsx:166
 msgid "All your tracks and playlists will be deleted from Museeks."
 msgstr "All your tracks and playlists will be deleted from Museeks."
 
-#: src/routes/settings.library.tsx:143
+#: src/routes/settings.library.tsx:168
 msgid "Reset library?"
 msgstr "Reset library?"
 
-#: src/routes/settings.library.tsx:146
+#: src/routes/settings.library.tsx:171
 #: src/routes/settings.ui.tsx:79
 msgid "Reset"
 msgstr "Reset"
 
-#: src/routes/settings.library.tsx:155
+#: src/routes/settings.library.tsx:180
 msgid "Reset library"
 msgstr "Reset library"
 

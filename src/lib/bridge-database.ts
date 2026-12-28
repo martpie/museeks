@@ -5,6 +5,7 @@ import type {
   Artist,
   Playlist,
   ScanResult,
+  ScanStatus,
   Track,
   TrackGroup,
 } from '../generated/typings';
@@ -30,6 +31,7 @@ export interface DatabaseBridgeInterface {
   exportPlaylist(id: string): Promise<void>;
   deletePlaylist(id: string): Promise<void>;
   reset(): Promise<string | null>;
+  getScanStatus(): Promise<ScanStatus>;
 }
 
 /**
@@ -144,6 +146,10 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   // ---------------------------------------------------------------------------
   async reset(): Promise<string | null> {
     return invoke('plugin:database|reset');
+  }
+
+  async getScanStatus(): Promise<ScanStatus> {
+    return invoke<ScanStatus>('plugin:database|get_scan_status');
   }
 }
 

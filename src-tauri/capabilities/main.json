@@ -51,6 +51,7 @@
     "database:allow-export-playlist",
     "database:allow-delete-playlist",
     "database:allow-reset",
+    "database:allow-get-scan-status",
     "default-view:allow-set",
     "sleepblocker:allow-enable",
     "sleepblocker:allow-disable"
