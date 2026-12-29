@@ -161,6 +161,13 @@ const styles = stylex.create({
       ':active': 'var(--footer-nav-bg-color-active)',
       '[data-status="active"]': 'var(--footer-nav-bg-color-active)',
     },
+    // Flush against the bottom window edge; an outset focus ring gets clipped
+    outlineOffset: {
+      ':focus-visible': '-2px',
+    },
+    borderRadius: {
+      ':focus-visible': 0,
+    },
     zIndex: {
       ':active': 1,
     },

@@ -119,13 +119,14 @@ test('Focus styles only appear on keyboard navigation, not mouse clicks', async 
   expect(libraryLink.element().matches(':focus-visible')).toBe(false);
   expect(getComputedStyle(libraryLink.element()).outlineStyle).toBe('none');
 
-  // Keyboard Tab from Library link -> Artists link shows focus-visible outline
+  // Keyboard Tab from Library link -> Artists link shows inset focus-visible outline
   await userEvent.tab();
   const artistsLinkEl = getMainNavigation()
     .getByRole('link', { name: 'Artists' })
     .element();
   expect(artistsLinkEl.matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(artistsLinkEl).outlineStyle).toBe('solid');
+  expect(getComputedStyle(artistsLinkEl).outlineOffset).toBe('-2px');
 });
 
 test('TrackList is a single tab stop with inset focus ring and ARIA active descendant', async () => {
