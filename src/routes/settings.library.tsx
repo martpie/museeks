@@ -12,7 +12,9 @@ import CheckboxSetting from '../components/SettingCheckbox';
 import Button from '../elements/Button';
 import Flexbox from '../elements/Flexbox';
 import useInvalidate, { useInvalidateCallback } from '../hooks/useInvalidate';
-import { configQuery } from '../lib/queries';
+import ConfigBridge from '../lib/bridge-config';
+import { configQuery, scanStatusQuery } from '../lib/queries';
+import { SCAN_CHANGE_LABELS } from '../lib/scan-versions';
 import useLibraryStore from '../lib/store';
 
 export const Route = createFileRoute('/settings/library')({
@@ -21,11 +23,25 @@ export const Route = createFileRoute('/settings/library')({
 
 function ViewSettingsLibrary() {
   const config = useSuspenseQuery(configQuery).data;
+  const scanStatus = useSuspenseQuery(scanStatusQuery).data;
   const libraryFolders = config.library_folders;
+  const { i18n, t } = useLingui();
+  const reasons = scanStatus.pending_changes
+    .map((change) => i18n._(SCAN_CHANGE_LABELS[change]))
+    .join(', ');
 
   const isLibraryRefreshing = useLibraryStore((state) => state.refreshing);
   const invalidate = useInvalidate();
-  const { t } = useLingui();
+
+  const isStartupReminderDismissed =
+    config.dismissed_scan_version >= scanStatus.current_version;
+
+  const toggleScanReminder = useInvalidateCallback(async () => {
+    await ConfigBridge.set(
+      'dismissed_scan_version',
+      isStartupReminderDismissed ? 0 : scanStatus.current_version,
+    );
+  });
 
   const addLibraryFolders = useCallback(async () => {
     const paths = await open({
@@ -92,19 +108,7 @@ function ViewSettingsLibrary() {
           <Button
             disabled={isLibraryRefreshing || libraryFolders.length === 0}
             onClick={useInvalidateCallback(async () => {
-              const confirm = await ask(
-                t`All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset.`,
-                {
-                  title: t`Refresh all tracks?`,
-                  kind: 'warning',
-                  cancelLabel: t`Cancel`,
-                  okLabel: t`Refresh`,
-                },
-              );
-
-              if (confirm) {
-                await LibraryAPI.scan(true);
-              }
+              await LibraryAPI.confirmAndRefresh();
             })}
             title={t`Force the refresh of all tracks tags`}
           >
@@ -116,6 +120,27 @@ function ViewSettingsLibrary() {
             <code>.m3u</code> files will also be imported as playlists.
           </Trans>
         </Setting.Description>
+        {scanStatus.pending_changes.length > 0 && (
+          <Setting.Description>
+            <span {...stylex.props(styles.scanNotice)}>
+              <Trans>
+                Library refresh recommended to pick up newer metadata ({reasons}
+                ).
+              </Trans>{' '}
+              <button
+                type="button"
+                {...stylex.props(styles.scanNoticeDismiss)}
+                onClick={toggleScanReminder}
+              >
+                {isStartupReminderDismissed ? (
+                  <Trans>Remind me on startup</Trans>
+                ) : (
+                  <Trans>Don't remind me on startup</Trans>
+                )}
+              </button>
+            </span>
+          </Setting.Description>
+        )}
       </Setting.Section>
       <Setting.Section>
         <CheckboxSetting
@@ -173,6 +198,23 @@ const styles = stylex.create({
     overflowX: 'auto',
     whiteSpace: 'pre',
     width: '120%',
+  },
+  scanNotice: {
+    display: 'inline-block',
+    borderLeftStyle: 'solid',
+    borderLeftWidth: '2px',
+    borderLeftColor: 'var(--main-color)',
+    paddingLeft: '8px',
+    color: 'var(--text)',
+  },
+  scanNoticeDismiss: {
+    borderStyle: 'none',
+    backgroundColor: 'transparent',
+    padding: 0,
+    font: 'inherit',
+    color: 'var(--text-muted)',
+    textDecoration: 'underline',
+    cursor: 'pointer',
   },
   libraryFoldersRemove: {
     color: 'red',

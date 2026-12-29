@@ -14,21 +14,42 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11) ? 0 : ((n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20)) ? 1 : 2);\n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:37
+#: src/api/LibraryAPI.ts:39
 msgid "{0} track(s) were refreshed."
 msgstr "{0} трек(ов) обновлено."
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:38
+#: src/api/LibraryAPI.ts:40
 msgid "{0} track(s) were added to the library."
 msgstr "{0} трек(ов) добавлено в библиотеку."
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:45
+#: src/api/LibraryAPI.ts:47
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} плейлист(ов) добавлено в библиотеку."
 
-#: src/api/LibraryAPI.ts:106
+#: src/api/LibraryAPI.ts:71
+msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
+msgstr "Вся информация о треках будет обновлена из исходных файлов, но ваши исходные файлы не будут изменены. Все внесённые вами изменения, касающиеся Museeks, будут сброшены."
+
+#: src/api/LibraryAPI.ts:73
+msgid "Refresh all tracks?"
+msgstr "Обновить все треки?"
+
+#: src/api/LibraryAPI.ts:75
+#: src/components/TrackList.tsx:422
+#: src/routes/settings.library.tsx:170
+#: src/routes/tracks.$trackID.tsx:284
+msgid "Cancel"
+msgstr "Отмена"
+
+#: src/api/LibraryAPI.ts:76
+#: src/routes/__root.tsx:91
+#: src/routes/settings.library.tsx:115
+msgid "Refresh"
+msgstr "Обновить"
+
+#: src/api/LibraryAPI.ts:133
 msgid "Library was reset"
 msgstr "Библиотека сброшена"
 
@@ -119,7 +140,7 @@ msgid "Artists"
 msgstr "Исполнители"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:165
+#: src/routes/playlists.tsx:166
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "Плейлисты"
@@ -245,15 +266,8 @@ msgstr "Вы уверены, что хотите удалить {0} трек(о�
 msgid "Remove tracks"
 msgstr "Удалить треки"
 
-#: src/components/TrackList.tsx:422
-#: src/routes/settings.library.tsx:100
-#: src/routes/settings.library.tsx:145
-#: src/routes/tracks.$trackID.tsx:283
-msgid "Cancel"
-msgstr "Отмена"
-
 #: src/components/TrackList.tsx:423
-#: src/routes/settings.library.tsx:64
+#: src/routes/settings.library.tsx:80
 msgid "Remove"
 msgstr "Удалить"
 
@@ -274,12 +288,12 @@ msgid "Track list sorting options"
 msgstr ""
 
 #: src/components/TrackListHeader.tsx:26
-#: src/routes/tracks.$trackID.tsx:91
+#: src/routes/tracks.$trackID.tsx:89
 msgid "Title"
 msgstr "Заголовок"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:267
+#: src/routes/tracks.$trackID.tsx:268
 msgid "Duration"
 msgstr "Длительность"
 
@@ -288,12 +302,12 @@ msgid "Artist"
 msgstr "Исполнитель"
 
 #: src/components/TrackListHeader.tsx:41
-#: src/routes/tracks.$trackID.tsx:102
+#: src/routes/tracks.$trackID.tsx:100
 msgid "Album"
 msgstr "Альбом"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:165
+#: src/routes/tracks.$trackID.tsx:166
 msgid "Genre"
 msgstr "Жанр"
 
@@ -327,7 +341,28 @@ msgstr "Ваш поиск не принёс результатов"
 msgid "Volume"
 msgstr "Громкость"
 
-#: src/routes/__root.tsx:82
+#: src/lib/scan-versions.ts:11
+msgid "better artist sorting"
+msgstr "улучшенная сортировка исполнителей"
+
+#: src/routes/__root.tsx:87
+#: src/routes/settings.library.tsx:126
+msgid "Library refresh recommended to pick up newer metadata ({reasons})."
+msgstr "Рекомендуется обновить библиотеку для загрузки новых метаданных ({reasons})."
+
+#: src/routes/__root.tsx:87
+msgid "You can always refresh later from Settings."
+msgstr "Вы всегда можете обновить библиотеку позже в Настройках."
+
+#: src/routes/__root.tsx:89
+msgid "Library update available"
+msgstr "Доступно обновление библиотеки"
+
+#: src/routes/__root.tsx:92
+msgid "Later"
+msgstr "Позже"
+
+#: src/routes/__root.tsx:132
 msgid "Application main content"
 msgstr ""
 
@@ -361,19 +396,19 @@ msgstr "Создать копию"
 msgid "Export"
 msgstr "Экспортировать"
 
-#: src/routes/playlists.tsx:140
+#: src/routes/playlists.tsx:141
 msgid "You haven't created any playlist yet"
 msgstr "Вы пока не создали ни одного плейлиста"
 
-#: src/routes/playlists.tsx:144
+#: src/routes/playlists.tsx:145
 msgid "create one now"
 msgstr "создать сейчас"
 
-#: src/routes/playlists.tsx:153
+#: src/routes/playlists.tsx:154
 msgid "No playlist selected"
 msgstr "Плейлист не выбран"
 
-#: src/routes/playlists.tsx:170
+#: src/routes/playlists.tsx:171
 msgid "New Playlist"
 msgstr "Новый плейлист"
 
@@ -437,73 +472,68 @@ msgstr "Следовать за проигрываемым треком"
 msgid "Automatically follow the currently playing track (only when the app is not focused)"
 msgstr "Автоматически следовать за проигрываемым треком (только если приложение находится не в фокусе)"
 
-#: src/routes/settings.library.tsx:48
+#: src/routes/settings.library.tsx:64
 msgid "Files"
 msgstr "Файлы"
 
-#: src/routes/settings.library.tsx:52
+#: src/routes/settings.library.tsx:68
 msgid "There are no folders in your library."
 msgstr "В вашей библиотеке нет папок."
 
-#: src/routes/settings.library.tsx:84
+#: src/routes/settings.library.tsx:100
 msgid "Add folder"
 msgstr "Добавить папку"
 
-#: src/routes/settings.library.tsx:90
+#: src/routes/settings.library.tsx:106
 msgid "Scan"
 msgstr "Сканировать"
 
-#: src/routes/settings.library.tsx:96
-msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
-msgstr "Вся информация о треках будет обновлена из исходных файлов, но ваши исходные файлы не будут изменены. Все внесённые вами изменения, касающиеся Museeks, будут сброшены."
-
-#: src/routes/settings.library.tsx:98
-msgid "Refresh all tracks?"
-msgstr "Обновить все треки?"
-
-#: src/routes/settings.library.tsx:101
-#: src/routes/settings.library.tsx:111
-msgid "Refresh"
-msgstr "Обновить"
-
-#: src/routes/settings.library.tsx:109
+#: src/routes/settings.library.tsx:113
 msgid "Force the refresh of all tracks tags"
 msgstr "Принудительное обновление тэгов всех треков"
 
-#: src/routes/settings.library.tsx:115
+#: src/routes/settings.library.tsx:119
 msgid "<0>.m3u</0> files will also be imported as playlists."
 msgstr "Файлы <0>.m3u</0> будут дополнительно импортированы как плейлисты."
 
-#: src/routes/settings.library.tsx:122
+#: src/routes/settings.library.tsx:136
+msgid "Remind me on startup"
+msgstr "Напоминать при запуске"
+
+#: src/routes/settings.library.tsx:138
+msgid "Don't remind me on startup"
+msgstr "Не напоминать при запуске"
+
+#: src/routes/settings.library.tsx:147
 msgid "Automatically refresh library on startup"
 msgstr "Автоматически обновлять библиотеку при запуске"
 
-#: src/routes/settings.library.tsx:129
+#: src/routes/settings.library.tsx:154
 msgid "Danger zone"
 msgstr "Опасная зона"
 
-#: src/routes/settings.library.tsx:132
+#: src/routes/settings.library.tsx:157
 msgid "Delete all tracks and playlists from Museeks."
 msgstr "Удалить все треки и плейлисты из Museeks."
 
-#: src/routes/settings.library.tsx:137
+#: src/routes/settings.library.tsx:162
 msgid "Fully reset the library"
 msgstr "Полный сброс библиотеки"
 
-#: src/routes/settings.library.tsx:141
+#: src/routes/settings.library.tsx:166
 msgid "All your tracks and playlists will be deleted from Museeks."
 msgstr "Все ваши треки и плейлисты будут удалены из Museeks."
 
-#: src/routes/settings.library.tsx:143
+#: src/routes/settings.library.tsx:168
 msgid "Reset library?"
 msgstr "Сбросить библиотеку?"
 
-#: src/routes/settings.library.tsx:146
+#: src/routes/settings.library.tsx:171
 #: src/routes/settings.ui.tsx:79
 msgid "Reset"
 msgstr "Сбросить"
 
-#: src/routes/settings.library.tsx:155
+#: src/routes/settings.library.tsx:180
 msgid "Reset library"
 msgstr "Сбросить библиотеку"
 
@@ -600,71 +630,71 @@ msgid "Dark"
 msgstr "Тёмная"
 
 #. placeholder {0}: track.title
-#: src/routes/tracks.$trackID.tsx:87
+#: src/routes/tracks.$trackID.tsx:85
 msgid "Edit \"{0}\""
 msgstr "Редактировать \"{0}\""
 
-#: src/routes/tracks.$trackID.tsx:113
+#: src/routes/tracks.$trackID.tsx:111
 msgid "Album Artist"
 msgstr "Исполнитель альбома"
 
-#: src/routes/tracks.$trackID.tsx:133
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Sort as"
 msgstr "Сортировать как"
 
-#: src/routes/tracks.$trackID.tsx:134
+#: src/routes/tracks.$trackID.tsx:136
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
 msgstr "Используется для сортировки исполнителя альбома. Оставьте пустым для автоматического определения."
 
-#: src/routes/tracks.$trackID.tsx:135
+#: src/routes/tracks.$trackID.tsx:137
 msgid "Derived from Album Artist"
 msgstr "На основе исполнителя альбома"
 
-#: src/routes/tracks.$trackID.tsx:150
+#: src/routes/tracks.$trackID.tsx:151
 msgid "Track Artists"
 msgstr "Исполнители трека"
 
-#: src/routes/tracks.$trackID.tsx:151
+#: src/routes/tracks.$trackID.tsx:152
 msgid "You can add multiple artists with commas"
 msgstr "Вы можете указать несколько исполнителей через запятую"
 
-#: src/routes/tracks.$trackID.tsx:166
+#: src/routes/tracks.$trackID.tsx:167
 msgid "You can add multiple genres with commas"
 msgstr "Вы можете указать несколько жанров через запятую"
 
-#: src/routes/tracks.$trackID.tsx:180
+#: src/routes/tracks.$trackID.tsx:181
 msgid "Year"
 msgstr "Год"
 
-#: src/routes/tracks.$trackID.tsx:194
+#: src/routes/tracks.$trackID.tsx:195
 msgid "Track Nº"
 msgstr "Трек Nº"
 
-#: src/routes/tracks.$trackID.tsx:208
-#: src/routes/tracks.$trackID.tsx:240
+#: src/routes/tracks.$trackID.tsx:209
+#: src/routes/tracks.$trackID.tsx:241
 msgid "Of"
 msgstr "из"
 
-#: src/routes/tracks.$trackID.tsx:226
+#: src/routes/tracks.$trackID.tsx:227
 msgid "Disk Nº"
 msgstr "Диск Nº"
 
-#: src/routes/tracks.$trackID.tsx:257
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:258
+#: src/routes/tracks.$trackID.tsx:259
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:275
+#: src/routes/tracks.$trackID.tsx:276
 msgid "Path"
 msgstr "Путь"
 
-#: src/routes/tracks.$trackID.tsx:286
+#: src/routes/tracks.$trackID.tsx:287
 msgid "Save"
 msgstr "Сохранить"
 
-#: src/routes/tracks.$trackID.tsx:291
+#: src/routes/tracks.$trackID.tsx:292
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "После нажатия \"Сохранить\" обновятся лишь данные библиотеки, но в исходный файл не будет внесено изменений."

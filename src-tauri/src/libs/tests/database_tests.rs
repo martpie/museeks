@@ -3,7 +3,7 @@ use sqlx::{Connection, SqliteConnection, sqlite};
 use std::path::PathBuf;
 
 use super::database::DB;
-use super::migrations::run_migrations;
+use super::migrations::{CURRENT_SCAN_VERSION, ScanChange, get_scan_status, run_migrations};
 use super::track::{Artist, Track};
 
 /** ----------------------------------------------------------------------------
@@ -264,7 +264,12 @@ async fn test_get_artists_accent_folding_and_min_sensitivity() {
         ]
     );
     assert_eq!(artists[0].sort_as, "abba");
+    assert_eq!(artists[0].grouping_label, "A");
     assert_eq!(artists[1].sort_as, "Beatles");
+    assert_eq!(artists[1].grouping_label, "B");
+    assert_eq!(artists[3].grouping_label, "E");
+    assert_eq!(artists[5].grouping_label, "#");
+    assert_eq!(artists[6].grouping_label, "#");
 }
 
 #[tokio::test]
@@ -342,6 +347,34 @@ async fn test_migration_04_backfills_album_artist_sort() {
 
     run_migrations(&mut connection).await.unwrap();
     assert_eq!(get_sort(&mut connection, "pre-1").await, "Beatles, The");
+
+    // Existing DB with tracks stays at version 0 (dirty) until a metadata refresh
+    let status = get_scan_status(&mut connection).await.unwrap();
+    assert_eq!(status.version, 0);
+    assert_eq!(status.current_version, CURRENT_SCAN_VERSION);
+    assert_eq!(status.pending_changes, vec![ScanChange::_04_add_album_artist_sort_column]);
+}
+
+#[tokio::test]
+async fn test_fresh_db_sets_current_scan_version() {
+    let mut db = get_test_db().await;
+    let fresh = db.get_scan_status().await.unwrap();
+    assert_eq!(fresh.version, CURRENT_SCAN_VERSION);
+    assert!(fresh.pending_changes.is_empty());
+
+    // Simulating an outdated DB and clearing it after refresh
+    db.set_scan_version(0).await.unwrap();
+    let outdated = db.get_scan_status().await.unwrap();
+    assert_eq!(outdated.version, 0);
+    assert_eq!(
+        outdated.pending_changes,
+        vec![ScanChange::_04_add_album_artist_sort_column]
+    );
+
+    db.set_scan_version(CURRENT_SCAN_VERSION).await.unwrap();
+    let refreshed = db.get_scan_status().await.unwrap();
+    assert_eq!(refreshed.version, CURRENT_SCAN_VERSION);
+    assert!(refreshed.pending_changes.is_empty());
 }
 
 /** ----------------------------------------------------------------------------

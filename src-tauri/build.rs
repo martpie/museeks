@@ -40,6 +40,7 @@ fn main() {
                     "export_playlist",
                     "delete_playlist",
                     "reset",
+                    "get_scan_status",
                 ]),
             )
             .plugin(

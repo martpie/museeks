@@ -2,10 +2,17 @@ import type {
   Artist,
   Playlist,
   ScanResult,
+  ScanStatus,
   Track,
   TrackGroup,
 } from '../../generated/typings';
 import type { DatabaseBridgeInterface } from '../bridge-database';
+import { stripAccents } from '../utils-library';
+
+function mockGroupingLabel(value: string): string {
+  const firstChar = stripAccents(value).toUpperCase().trim()[0] ?? '';
+  return firstChar >= 'A' && firstChar <= 'Z' ? firstChar : '#';
+}
 
 // Thank you Pixabay for the copyright-free tracks
 const MOCK_TRACKS: Array<Track> = [
@@ -96,6 +103,11 @@ const MOCK_ARTIST_GROUPS: Record<string, Array<TrackGroup>> = {
 let tracks: Array<Track> = [];
 let playlists: Array<Playlist> = [];
 let nextPlaylistId = 0;
+let scanStatus: ScanStatus = {
+  version: 1,
+  current_version: 1,
+  pending_changes: [],
+};
 
 class DatabaseBridge implements DatabaseBridgeInterface {
   async getAllTracks(): Promise<Array<Track>> {
@@ -118,9 +130,17 @@ class DatabaseBridge implements DatabaseBridgeInterface {
 
   async importTracks(
     _importPaths: Array<string>,
-    _refresh = false,
+    refresh = false,
   ): Promise<ScanResult> {
     tracks = MOCK_TRACKS;
+
+    if (refresh) {
+      scanStatus = {
+        version: scanStatus.current_version,
+        current_version: scanStatus.current_version,
+        pending_changes: [],
+      };
+    }
 
     return {
       playlist_count: 0,
@@ -135,6 +155,7 @@ class DatabaseBridge implements DatabaseBridgeInterface {
       ? Object.keys(MOCK_ARTIST_GROUPS).map((artist) => ({
           label: artist,
           sort_as: artist,
+          grouping_label: mockGroupingLabel(artist),
         }))
       : [];
   }
@@ -168,6 +189,7 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     const playlist: Playlist = {
       id: String(nextPlaylistId++),
       name,
+      grouping_label: mockGroupingLabel(name),
       tracks: [...ids],
       import_path: null,
     };
@@ -177,7 +199,9 @@ class DatabaseBridge implements DatabaseBridgeInterface {
 
   async renamePlaylist(id: string, name: string): Promise<Playlist> {
     await this.getPlaylist(id);
-    playlists = playlists.map((p) => (p.id === id ? { ...p, name } : p));
+    playlists = playlists.map((p) =>
+      p.id === id ? { ...p, name, grouping_label: mockGroupingLabel(name) } : p,
+    );
     return this.getPlaylist(id);
   }
 
@@ -204,7 +228,16 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     tracks = [];
     playlists = [];
     nextPlaylistId = 0;
+    scanStatus = {
+      version: 1,
+      current_version: 1,
+      pending_changes: [],
+    };
     return null;
+  }
+
+  async getScanStatus(): Promise<ScanStatus> {
+    return scanStatus;
   }
 }
 

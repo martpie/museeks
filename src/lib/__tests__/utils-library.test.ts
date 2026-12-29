@@ -15,8 +15,14 @@ describe('stripAccents', () => {
         'AbCdÀÁÂÃÄÅĄĀàáâãäåąāÒÓÔÕÕÖØòóôõöøÈÉÊËĘĒèéêëðęēÇĆČçćčÐÌÍÎÏĪìíîïīÙÚÛÜŪùúûüūÑŅñņŠŚšśŸÿýŽŹŻžźżŁĻłļŃŅńņàáãảạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệđùúủũụưừứửữựòóỏõọôồốổỗộơờớởỡợìíỉĩịäëïîüûñçýỳỹỵỷğışĞİŞĢģĶķ',
       ),
     ).toStrictEqual(
-      'abcdaaaaaaaaaaaaaaaaoooooooooooooeeeeeeeeeeeeeccccccdiiiiiiiiiiuuuuuuuuuunnnnssssyyyzzzzzzllllnnnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisgisggkk',
+      'abcdaaaaaaaaaaaaaaaaoooooooooooooeeeeeeeeeedeeccccccdiiiiiiiiiiuuuuuuuuuunnnnssssyyyzzzzzzllllnnnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisgisggkk',
     );
+  });
+
+  test('matches Rust fold_ascii for eth, sharp s, and uppercase Vietnamese diacritics', () => {
+    expect(stripAccents('ðÐĐ')).toBe('ddd');
+    expect(stripAccents('Straße')).toBe('strasse');
+    expect(stripAccents('ĂĐƠƯÝ')).toBe('adouy');
   });
 });
 
@@ -110,5 +116,42 @@ describe('sortTracks by Artist', () => {
       'Daft Punk',
       'The Beatles',
     ]);
+  });
+
+  test('keeps compilation tracks grouped by album_artist_sort rather than splitting by track artist', () => {
+    const tracks = [
+      makeTrack({
+        id: '1',
+        title: 'All Star',
+        album: 'Shrek OST',
+        artists: ['Smash Mouth'],
+        album_artist: 'Various Artists',
+        album_artist_sort: 'Various Artists',
+        track_no: 2,
+        is_compilation: true,
+      }),
+      makeTrack({
+        id: '2',
+        title: 'One More Time',
+        album: 'Discovery',
+        artists: ['Daft Punk'],
+        album_artist: 'Daft Punk',
+        album_artist_sort: 'Daft Punk',
+        is_compilation: false,
+      }),
+      makeTrack({
+        id: '3',
+        title: 'Stay Home',
+        album: 'Shrek OST',
+        artists: ['Self'],
+        album_artist: 'Various Artists',
+        album_artist_sort: 'Various Artists',
+        track_no: 1,
+        is_compilation: true,
+      }),
+    ];
+
+    const asc = sortTracks(tracks, getSortOrder('Artist'), 'Asc');
+    expect(asc.map((t) => t.id)).toStrictEqual(['2', '3', '1']);
   });
 });

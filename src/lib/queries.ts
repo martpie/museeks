@@ -17,3 +17,11 @@ export const configQuery = {
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 };
+
+export const scanStatusQuery = {
+  queryKey: ['scan_status'],
+  queryFn: () => DatabaseBridge.getScanStatus(),
+  staleTime: Infinity,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+};

@@ -62,6 +62,15 @@ pub struct TrackGroup {
 pub struct Artist {
     pub label: String,
     pub sort_as: String,
+    #[sqlx(skip)]
+    pub grouping_label: String,
+}
+
+pub(crate) fn grouping_label_for(folded: &str) -> String {
+    match folded.chars().next() {
+        Some(c) if c.is_ascii_alphabetic() => c.to_ascii_uppercase().to_string(),
+        _ => "#".to_string(),
+    }
 }
 
 pub(crate) fn normalize_album_artist_sort(album_artist: &str) -> String {
@@ -133,23 +142,40 @@ pub(crate) fn fold_ascii(input: &str) -> String {
 pub(crate) fn resolve_album_artist_and_sort(
     album_artist_tag: Option<&str>,
     album_artist_sort_tag: Option<&str>,
+    track_artist_sort_tag: Option<&str>,
     artists: &[String],
 ) -> (String, String) {
-    // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
-    let album_artist = album_artist_tag
+    let explicit_album_artist = album_artist_tag
         .filter(|s| !s.trim().is_empty())
-        .map(|s| s.trim().to_string())
-        .or_else(|| {
-            artists
-                .iter()
-                .find(|s| !s.trim().is_empty())
-                .map(|s| s.trim().to_string())
-        })
+        .map(|s| s.trim().to_string());
+
+    let fallback_track_artist = artists
+        .iter()
+        .find(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string());
+
+    let fell_back_to_track_artist =
+        explicit_album_artist.is_none() && fallback_track_artist.is_some();
+
+    // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
+    let album_artist = explicit_album_artist
+        .or(fallback_track_artist)
         .unwrap_or_else(|| "Unknown Artist".to_string());
 
+    // Use ALBUMARTISTSORT when present; if ALBUMARTIST was absent and we fell back
+    // to TrackArtist, also fall back to ARTISTSORT before normalizing.
     let album_artist_sort = album_artist_sort_tag
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.trim().to_string())
+        .or_else(|| {
+            if fell_back_to_track_artist {
+                track_artist_sort_tag
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|s| s.trim().to_string())
+            } else {
+                None
+            }
+        })
         .unwrap_or_else(|| normalize_album_artist_sort(&album_artist));
 
     (album_artist, album_artist_sort)
@@ -193,6 +219,7 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
             let (album_artist, album_artist_sort) = resolve_album_artist_and_sort(
                 tag.get_string(ItemKey::AlbumArtist),
                 tag.get_string(ItemKey::AlbumArtistSortOrder),
+                tag.get_string(ItemKey::TrackArtistSortOrder),
                 &artists,
             );
 

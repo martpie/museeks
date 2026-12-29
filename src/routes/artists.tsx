@@ -78,7 +78,7 @@ function ViewArtists() {
               key={artist.label}
               id={artist.label}
               label={artist.label}
-              groupingLabel={artist.sort_as}
+              groupingLabel={artist.grouping_label}
               linkOptions={{
                 to: '/artists/$artistID',
                 params: { artistID: artist.label },

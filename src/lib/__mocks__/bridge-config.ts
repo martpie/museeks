@@ -21,6 +21,7 @@ export const MOCK_CONFIG: Config = {
   track_view_density: 'normal',
   wayland_compat: false,
   menu_bar_visible: false,
+  dismissed_scan_version: 0,
 };
 
 /**

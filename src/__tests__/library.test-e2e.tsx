@@ -1,8 +1,9 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser';
 
 import {
   beforeEachSetup,
+  getMainNavigation,
   getSortButton,
   getTrackAt,
   getTrackByName,
@@ -201,4 +202,85 @@ test('Column headers should sort tracks in the library', async () => {
   await expect.element(firstTrack).toHaveTextContent(track1content);
   await expect.element(secondTrack).toHaveTextContent(track2content);
   await expect.element(thirdTrack).toHaveTextContent(track0content);
+});
+
+test('Fresh install does not show outdated metadata notice in Library settings', async () => {
+  await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+
+  await expect
+    .element(page.getByText(/Library refresh recommended/))
+    .not.toBeInTheDocument();
+});
+
+test('Outdated scan version shows reasons in Library settings and supports dismissing startup reminders', async () => {
+  const { default: LibraryAPI } = await import('../api/LibraryAPI');
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const { default: ConfigBridge } = await import('../lib/bridge-config');
+  const { default: queryClient } = await import('../lib/query-client');
+
+  const statusSpy = vi
+    .spyOn(DatabaseBridge, 'getScanStatus')
+    .mockResolvedValue({
+      version: 0,
+      current_version: 1,
+      pending_changes: ['04_add_album_artist_sort_column'],
+    });
+  await ConfigBridge.set('library_folders', ['/music']);
+  const configSetSpy = vi.spyOn(ConfigBridge, 'set');
+  const confirmRefreshSpy = vi
+    .spyOn(LibraryAPI, 'confirmAndRefresh')
+    .mockImplementation(async () => {
+      statusSpy.mockResolvedValue({
+        version: 1,
+        current_version: 1,
+        pending_changes: [],
+      });
+      return true;
+    });
+
+  try {
+    await queryClient.invalidateQueries({ queryKey: ['config'] });
+    await queryClient.invalidateQueries({ queryKey: ['scan_status'] });
+    await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+
+    await expect
+      .element(
+        page.getByText(
+          /Library refresh recommended to pick up newer metadata \(better artist sorting\)/,
+        ),
+      )
+      .toBeInTheDocument();
+
+    const dismissButton = page.getByRole('button', {
+      name: "Don't remind me on startup",
+    });
+    await expect.element(dismissButton).toBeInTheDocument();
+    await dismissButton.click();
+
+    expect(configSetSpy).toHaveBeenCalledWith('dismissed_scan_version', 1);
+
+    // Button flips to allow re-enabling startup reminders
+    const remindButton = page.getByRole('button', {
+      name: 'Remind me on startup',
+    });
+    await expect.element(remindButton).toBeInTheDocument();
+    await remindButton.click();
+
+    expect(configSetSpy).toHaveBeenCalledWith('dismissed_scan_version', 0);
+    await expect.element(dismissButton).toBeInTheDocument();
+    // Status notice itself remains visible in Settings -> Library until refreshed
+    await expect
+      .element(page.getByText(/Library refresh recommended/))
+      .toBeInTheDocument();
+
+    // Clicking Refresh invalidates scanStatusQuery via useInvalidate and clears the notice
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    expect(confirmRefreshSpy).toHaveBeenCalledTimes(1);
+    await expect
+      .element(page.getByText(/Library refresh recommended/))
+      .not.toBeInTheDocument();
+  } finally {
+    await ConfigBridge.set('library_folders', []);
+    vi.restoreAllMocks();
+  }
 });

@@ -17,7 +17,7 @@ use ts_rs::TS;
 use crate::libs::database::{DB, SUPPORTED_PLAYLISTS_EXTENSIONS, SUPPORTED_TRACKS_EXTENSIONS};
 use crate::libs::error::{AnyResult, MuseeksError, handle_fatal_error};
 use crate::libs::events::IPCEvent;
-use crate::libs::migrations::run_migrations;
+use crate::libs::migrations::{CURRENT_SCAN_VERSION, ScanStatus, run_migrations};
 use crate::libs::playlist::Playlist;
 use crate::libs::track::{Artist, Track, TrackGroup, get_track_from_file, get_track_id_for_path};
 use crate::libs::utils::{TimeLogger, scan_dirs};
@@ -186,7 +186,11 @@ async fn scan_library<R: Runtime>(
     let db_insert_logger: TimeLogger = TimeLogger::new("Inserted tracks".into());
 
     if refresh {
+        let refreshed_count = tracks.len();
         db.update_tracks(tracks).await?;
+        if refreshed_count > 0 || db.get_all_track_paths().await?.is_empty() {
+            db.set_scan_version(CURRENT_SCAN_VERSION).await?;
+        }
     } else {
         db.insert_tracks(tracks).await?;
     }
@@ -441,8 +445,14 @@ async fn reset(db_state: State<'_, DBState>) -> AnyResult<()> {
         .execute(&mut db.connection)
         .await?;
     sqlx::query("VACUUM;").execute(&mut db.connection).await?;
+    db.set_scan_version(CURRENT_SCAN_VERSION).await?;
 
     Ok(())
+}
+
+#[tauri::command]
+async fn get_scan_status(db_state: State<'_, DBState>) -> AnyResult<ScanStatus> {
+    db_state.get_lock().await.get_scan_status().await
 }
 
 /**
@@ -470,6 +480,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             delete_playlist,
             reset,
             scan_library,
+            get_scan_status,
         ])
         .setup(|app_handle, _api| {
             match tauri::async_runtime::block_on(setup()) {

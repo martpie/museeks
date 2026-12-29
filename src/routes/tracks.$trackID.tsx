@@ -43,8 +43,6 @@ function ViewTrackDetails() {
   const invalidate = useInvalidate();
   const { t } = useLingui();
 
-  const [isSortEdited, setIsSortEdited] = useState(false);
-
   const [formData, setFormData] = useState<TrackMutation>({
     title: track.title ?? '',
     album: track.album ?? '',
@@ -116,13 +114,17 @@ function ViewTrackDetails() {
             value={formData.album_artist}
             onChange={(e) => {
               const nextAlbumArtist = e.currentTarget.value;
+              const originalSort = track.album_artist_sort ?? '';
+              const hasCustomSort =
+                formData.album_artist_sort !== '' &&
+                formData.album_artist_sort !== originalSort;
               setFormData({
                 ...formData,
                 album_artist: nextAlbumArtist,
-                album_artist_sort: isSortEdited
+                album_artist_sort: hasCustomSort
                   ? formData.album_artist_sort
                   : nextAlbumArtist === (track.album_artist ?? '')
-                    ? (track.album_artist_sort ?? '')
+                    ? originalSort
                     : '',
               });
             }}
@@ -137,7 +139,6 @@ function ViewTrackDetails() {
             type="text"
             value={formData.album_artist_sort}
             onChange={(e) => {
-              setIsSortEdited(true);
               setFormData({
                 ...formData,
                 album_artist_sort: e.currentTarget.value,

@@ -12,6 +12,8 @@ use ts_rs::TS;
 pub struct Playlist {
     pub id: String,
     pub name: String,
+    #[sqlx(skip)]
+    pub grouping_label: String,
     #[sqlx(json)]
     pub tracks: Vec<String>, // vector of IDs
     pub import_path: Option<String>, // the path of the file on disk (not set for playlists created in app), ideally, a PathBuf
