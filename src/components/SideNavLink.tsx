@@ -52,10 +52,10 @@ export default function SideNavLink(props: Props): React.ReactNode {
 
       const menuItemsBuilders = itemsBuilder.map((item) => {
         if ('item' in item) {
-          return PredefinedMenuItem.new(item);
+          return PredefinedMenuItem.new({ ...item });
         }
 
-        return MenuItem.new(item);
+        return MenuItem.new({ ...item });
       });
 
       const items = await Promise.all([

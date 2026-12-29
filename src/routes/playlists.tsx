@@ -30,8 +30,10 @@ export const Route = createFileRoute('/playlists')({
     const queueOrigin = player.getQueueOrigin();
 
     if (!('playlistID' in params) && playlists.length > 0) {
-      // If there is a playing Playlist, redirect to it
-      if (queueOrigin?.type === 'playlist') {
+      if (
+        queueOrigin?.type === 'playlist' &&
+        playlists.some((playlist) => playlist.id === queueOrigin.playlistID)
+      ) {
         throw redirect({
           to: '/playlists/$playlistID',
           params: { playlistID: queueOrigin.playlistID },
@@ -83,6 +85,7 @@ function ViewPlaylists() {
     from: '/playlists/$playlistID',
     shouldThrow: false,
   });
+  const activePlaylistID = childPlaylistMatch?.params.playlistID;
 
   const sideNavItems = useMemo(() => {
     return playlists.map((playlist) => {
@@ -93,6 +96,10 @@ function ViewPlaylists() {
           text: t`Delete`,
           action: async () => {
             await PlaylistsAPI.remove(playlist.id);
+
+            if (activePlaylistID === playlist.id) {
+              await navigate({ to: '/playlists' });
+            }
 
             await invalidate();
           },
@@ -129,7 +136,7 @@ function ViewPlaylists() {
         />
       );
     });
-  }, [playlists, renamePlaylist, invalidate, t]);
+  }, [playlists, renamePlaylist, invalidate, navigate, activePlaylistID, t]);
 
   // Empty and List states
   let playlistContent: React.ReactNode;

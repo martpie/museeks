@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "藝術家"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:166
+#: src/routes/playlists.tsx:173
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "播放清單"
@@ -207,7 +207,7 @@ msgid "Create new playlist..."
 msgstr "建立新播放清單..."
 
 #: src/components/TrackList.tsx:276
-#: src/routes/playlists.tsx:63
+#: src/routes/playlists.tsx:65
 msgid "New playlist"
 msgstr "新播放清單"
 
@@ -384,31 +384,31 @@ msgstr "空播放清單"
 msgid "You can add tracks from the <0>library view</0>"
 msgstr "您可以從<0>音樂庫檢視</0>加入音軌"
 
-#: src/routes/playlists.tsx:93
+#: src/routes/playlists.tsx:96
 msgid "Delete"
 msgstr "刪除"
 
-#: src/routes/playlists.tsx:102
+#: src/routes/playlists.tsx:109
 msgid "Duplicate"
 msgstr "重複"
 
-#: src/routes/playlists.tsx:110
+#: src/routes/playlists.tsx:117
 msgid "Export"
 msgstr "匯出"
 
-#: src/routes/playlists.tsx:141
+#: src/routes/playlists.tsx:148
 msgid "You haven't created any playlist yet"
 msgstr "您還沒有建立任何播放清單"
 
-#: src/routes/playlists.tsx:145
+#: src/routes/playlists.tsx:152
 msgid "create one now"
 msgstr "現在建立一個"
 
-#: src/routes/playlists.tsx:154
+#: src/routes/playlists.tsx:161
 msgid "No playlist selected"
 msgstr "未選擇播放清單"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:178
 msgid "New Playlist"
 msgstr "新播放清單"
 

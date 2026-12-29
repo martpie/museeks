@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser';
 
 import {
@@ -7,6 +7,7 @@ import {
   getTrackAt,
   getTrackByName,
   setupScannedLibrary,
+  triggerContextMenuItem,
 } from './e2e-helpers';
 
 beforeEachSetup();
@@ -211,4 +212,104 @@ test('SideNav groups accented playlist names by stripped letter and non-letters 
   await expect
     .element(getPlaylistsNav().getByRole('link', { name: 'Édith Piaf' }))
     .toBeInTheDocument();
+});
+
+test('Playlist sidebar context menu supports duplicate, export, and delete', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const exportSpy = vi.spyOn(DatabaseBridge, 'exportPlaylist');
+
+  try {
+    await DatabaseBridge.createPlaylist('Favorites', ['0', '2']);
+    await goToPlaylists();
+
+    const favLink = getPlaylistsNav().getByRole('link', {
+      name: 'Favorites',
+      exact: true,
+    });
+    await favLink.click({ button: 'right' });
+    await triggerContextMenuItem('Duplicate');
+
+    const copyLink = getPlaylistsNav().getByRole('link', {
+      name: 'Copy of Favorites',
+    });
+    await expect.element(copyLink).toBeInTheDocument();
+
+    await copyLink.click();
+    await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+    await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+
+    await favLink.click({ button: 'right' });
+    await triggerContextMenuItem('Export');
+    expect(exportSpy).toHaveBeenCalledTimes(1);
+
+    await favLink.click();
+    await favLink.click({ button: 'right' });
+    await triggerContextMenuItem('Delete');
+
+    await expect
+      .poll(async () =>
+        (await DatabaseBridge.getAllPlaylists()).map((p) => p.name),
+      )
+      .toEqual(['Copy of Favorites']);
+    await expect.element(favLink).not.toBeInTheDocument();
+    await expect.element(copyLink).toHaveAttribute('data-status', 'active');
+  } finally {
+    exportSpy.mockRestore();
+  }
+});
+
+test('Playlist tracks can be removed via context menu and empty playlist links to library', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('Short Mix', ['0', '1']);
+  await goToPlaylists();
+
+  await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+  await expect.element(getTrackByName(/Majestic Blues/)).toBeInTheDocument();
+
+  await getTrackByName(/Whiskey Blues/).click();
+  await getTrackByName(/Whiskey Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Remove from playlist');
+
+  await expect.element(getTrackByName(/Whiskey Blues/)).not.toBeInTheDocument();
+  await expect.element(getTrackByName(/Majestic Blues/)).toBeInTheDocument();
+
+  await getTrackByName(/Majestic Blues/).click();
+  await getTrackByName(/Majestic Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Remove from playlist');
+
+  await expect
+    .element(page.getByRole('status'))
+    .toMatchTextContent('Empty playlist');
+  await page.getByRole('link', { name: 'library view' }).click();
+  await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+});
+
+test('Deleting the playing playlist redirects cleanly when revisiting Playlists', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('Keep Me', ['0']);
+  await DatabaseBridge.createPlaylist('Delete Me', ['1']);
+
+  await goToPlaylists();
+  const deleteMeLink = getPlaylistsNav().getByRole('link', {
+    name: 'Delete Me',
+  });
+  await deleteMeLink.click();
+  await getTrackByName(/Majestic Blues/).dblClick();
+
+  await deleteMeLink.click({ button: 'right' });
+  await triggerContextMenuItem('Delete');
+
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
+  await goToPlaylists();
+
+  await expect
+    .element(getPlaylistsNav().getByRole('link', { name: 'Keep Me' }))
+    .toHaveAttribute('data-status', 'active');
+  await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
 });

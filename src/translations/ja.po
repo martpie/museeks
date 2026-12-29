@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "アーティスト"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:166
+#: src/routes/playlists.tsx:173
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "プレイリスト"
@@ -207,7 +207,7 @@ msgid "Create new playlist..."
 msgstr "新しいプレイリストを作成..."
 
 #: src/components/TrackList.tsx:276
-#: src/routes/playlists.tsx:63
+#: src/routes/playlists.tsx:65
 msgid "New playlist"
 msgstr "新しいプレイリスト"
 
@@ -384,31 +384,31 @@ msgstr "空のプレイリスト"
 msgid "You can add tracks from the <0>library view</0>"
 msgstr "<0>ライブラリ画面</0>からトラックを追加できます"
 
-#: src/routes/playlists.tsx:93
+#: src/routes/playlists.tsx:96
 msgid "Delete"
 msgstr "削除"
 
-#: src/routes/playlists.tsx:102
+#: src/routes/playlists.tsx:109
 msgid "Duplicate"
 msgstr "複製"
 
-#: src/routes/playlists.tsx:110
+#: src/routes/playlists.tsx:117
 msgid "Export"
 msgstr "エクスポート"
 
-#: src/routes/playlists.tsx:141
+#: src/routes/playlists.tsx:148
 msgid "You haven't created any playlist yet"
 msgstr "まだプレイリストを作成していません"
 
-#: src/routes/playlists.tsx:145
+#: src/routes/playlists.tsx:152
 msgid "create one now"
 msgstr "今すぐ作成"
 
-#: src/routes/playlists.tsx:154
+#: src/routes/playlists.tsx:161
 msgid "No playlist selected"
 msgstr "プレイリストが選択されていません"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:178
 msgid "New Playlist"
 msgstr "新しいプレイリスト"
 

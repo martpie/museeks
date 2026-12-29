@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "Исполнители"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:166
+#: src/routes/playlists.tsx:173
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "Плейлисты"
@@ -207,7 +207,7 @@ msgid "Create new playlist..."
 msgstr "Создать новый плейлист..."
 
 #: src/components/TrackList.tsx:276
-#: src/routes/playlists.tsx:63
+#: src/routes/playlists.tsx:65
 msgid "New playlist"
 msgstr "Новый плейлист"
 
@@ -384,31 +384,31 @@ msgstr "Пустой плейлист"
 msgid "You can add tracks from the <0>library view</0>"
 msgstr "Вы можете добавить треки из <0>библиотечного представления</0>"
 
-#: src/routes/playlists.tsx:93
+#: src/routes/playlists.tsx:96
 msgid "Delete"
 msgstr "Удалить"
 
-#: src/routes/playlists.tsx:102
+#: src/routes/playlists.tsx:109
 msgid "Duplicate"
 msgstr "Создать копию"
 
-#: src/routes/playlists.tsx:110
+#: src/routes/playlists.tsx:117
 msgid "Export"
 msgstr "Экспортировать"
 
-#: src/routes/playlists.tsx:141
+#: src/routes/playlists.tsx:148
 msgid "You haven't created any playlist yet"
 msgstr "Вы пока не создали ни одного плейлиста"
 
-#: src/routes/playlists.tsx:145
+#: src/routes/playlists.tsx:152
 msgid "create one now"
 msgstr "создать сейчас"
 
-#: src/routes/playlists.tsx:154
+#: src/routes/playlists.tsx:161
 msgid "No playlist selected"
 msgstr "Плейлист не выбран"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:178
 msgid "New Playlist"
 msgstr "Новый плейлист"
 
