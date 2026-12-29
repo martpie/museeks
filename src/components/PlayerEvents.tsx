@@ -60,7 +60,7 @@ function PlayerEvents() {
         return;
       }
 
-      const coverPath = await getCoverPath(track.path, 'md');
+      const coverPath = await getCoverPath(track.id);
 
       if (player.getTrack()?.id !== track.id) {
         return;

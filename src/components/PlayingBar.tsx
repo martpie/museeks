@@ -21,7 +21,7 @@ export default function PlayingBar(props: Props) {
       <div {...stylex.props(styles.playingBarCover)}>
         <Cover
           track={trackPlaying}
-          size="sm"
+          resolution="small"
           noHorizontalBorder
           iconSize={16}
         />

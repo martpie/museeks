@@ -20,6 +20,7 @@ use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+use crate::libs::cover::CoverCache;
 use crate::libs::error::AnyResult;
 use crate::libs::events::IPCEvent;
 use crate::libs::track::{Track, get_tracks_from_paths};
@@ -53,6 +54,14 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 
     Builder::<R>::new("file_associations")
         .js_init_script(initial_queue_script)
+        .setup(move |app_handle, _api| {
+            if let Some(ref initial_tracks) = tracks
+                && let Some(cover_cache) = app_handle.try_state::<CoverCache>()
+            {
+                cover_cache.register_ephemeral_tracks(initial_tracks);
+            }
+            Ok(())
+        })
         .build()
 }
 
@@ -186,6 +195,11 @@ fn send_queue_to_ui(app_handle: &AppHandle, maybe_tracks: Option<Vec<Track>>) {
         "[file_associations] Sending queue to UI: {:?}",
         &tracks.iter().map(|t| t.path.clone()).collect::<Vec<_>>()
     );
+
+    // Register opened tracks in CoverCache since file-associated tracks aren't in SQLite
+    if let Some(cover_cache) = app_handle.try_state::<CoverCache>() {
+        cover_cache.register_ephemeral_tracks(&tracks);
+    }
 
     // This is for the `asset:` protocol to work, ensuring access to the files
     let asset_protocol_scope = app_handle.asset_protocol_scope();

@@ -1,6 +1,6 @@
-import type { CoverSize } from '../../generated/typings';
+import type { CoverResolution } from '../../generated/typings';
 
-export type { CoverSize };
+export type { CoverResolution };
 
 export function getCoverUrl(): string | null {
   return null;

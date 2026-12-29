@@ -2,14 +2,16 @@ import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import { getCoverPath, getCoverUrl } from '../cover';
 
+const TRACK_ID = '550e8400-e29b-41d4-a716-446655440000';
+
 function stubTauriInternals(
   os: 'unix' | 'windows',
   invokeMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 ) {
   vi.stubGlobal('window', {
     __TAURI_INTERNALS__: {
-      convertFileSrc: (filePath: string, protocol = 'asset') => {
-        const encoded = encodeURIComponent(filePath);
+      convertFileSrc: (id: string, protocol = 'asset') => {
+        const encoded = encodeURIComponent(id);
         return os === 'windows'
           ? `http://${protocol}.localhost/${encoded}`
           : `${protocol}://localhost/${encoded}`;
@@ -25,50 +27,60 @@ afterEach(() => {
 });
 
 describe('getCoverUrl', () => {
-  test('builds cover:// protocol URLs on macOS/Linux with size and cache-bust version', () => {
+  test('builds cover:// protocol URLs on macOS/Linux with optional resolution and cache-bust version', () => {
     stubTauriInternals('unix');
 
-    expect(getCoverUrl('/Users/Édith/Music/Track #1?.mp3')).toBe(
-      'cover://localhost/%2FUsers%2F%C3%89dith%2FMusic%2FTrack%20%231%3F.mp3?size=md',
+    expect(getCoverUrl(TRACK_ID)).toBe(`cover://localhost/${TRACK_ID}`);
+    expect(getCoverUrl(TRACK_ID, 'default')).toBe(
+      `cover://localhost/${TRACK_ID}`,
     );
-    expect(getCoverUrl('/music/song.flac', 'sm')).toBe(
-      'cover://localhost/%2Fmusic%2Fsong.flac?size=sm',
+    expect(getCoverUrl(TRACK_ID, 'small')).toBe(
+      `cover://localhost/${TRACK_ID}?resolution=small`,
     );
-    expect(getCoverUrl('/music/song.flac', 'md', 3)).toBe(
-      'cover://localhost/%2Fmusic%2Fsong.flac?size=md&v=3',
+    expect(getCoverUrl(TRACK_ID, 'default', 3)).toBe(
+      `cover://localhost/${TRACK_ID}?v=3`,
+    );
+    expect(getCoverUrl(TRACK_ID, 'small', 3)).toBe(
+      `cover://localhost/${TRACK_ID}?resolution=small&v=3`,
     );
   });
 
   test('builds http://cover.localhost URLs on Windows', () => {
     stubTauriInternals('windows');
 
-    expect(getCoverUrl('C:\\Music\\Album\\01.mp3', 'sm')).toBe(
-      'http://cover.localhost/C%3A%5CMusic%5CAlbum%5C01.mp3?size=sm',
+    expect(getCoverUrl(TRACK_ID, 'small')).toBe(
+      `http://cover.localhost/${TRACK_ID}?resolution=small`,
     );
   });
 
-  test('returns null for empty paths', () => {
+  test('returns null for empty track IDs', () => {
     stubTauriInternals('unix');
     expect(getCoverUrl('')).toBeNull();
   });
 });
 
 describe('getCoverPath', () => {
-  test('invokes plugin:cover|get_cover_path with path and size', async () => {
+  test('invokes plugin:cover|get_cover_path with track ID and optional resolution', async () => {
     const invokeMock = stubTauriInternals('unix');
-    invokeMock.mockResolvedValue('/tmp/cache/covers/md/abc123.jpg');
+    invokeMock.mockResolvedValue('/tmp/cache/covers/default/abc123.jpg');
 
-    const result = await getCoverPath('/music/song.mp3', 'md');
-
-    expect(result).toBe('/tmp/cache/covers/md/abc123.jpg');
+    const defaultResult = await getCoverPath(TRACK_ID);
+    expect(defaultResult).toBe('/tmp/cache/covers/default/abc123.jpg');
     expect(invokeMock).toHaveBeenCalledWith(
       'plugin:cover|get_cover_path',
-      { path: '/music/song.mp3', size: 'md' },
+      { id: TRACK_ID },
+      undefined,
+    );
+
+    await getCoverPath(TRACK_ID, 'small');
+    expect(invokeMock).toHaveBeenCalledWith(
+      'plugin:cover|get_cover_path',
+      { id: TRACK_ID, resolution: 'small' },
       undefined,
     );
   });
 
-  test('returns null without calling IPC for empty paths', async () => {
+  test('returns null without calling IPC for empty track IDs', async () => {
     const invokeMock = stubTauriInternals('unix');
 
     const result = await getCoverPath('');

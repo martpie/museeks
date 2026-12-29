@@ -2566,7 +2566,6 @@ dependencies = [
  "m3u",
  "nosleep",
  "pathdiff",
- "percent-encoding 2.3.2",
  "rayon",
  "serde",
  "serde_json",

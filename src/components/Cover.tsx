@@ -2,14 +2,14 @@ import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 
-import type { CoverSize, Track } from '../generated/typings';
+import type { CoverResolution, Track } from '../generated/typings';
 import { getCoverUrl } from '../lib/cover';
 import useLibraryStore from '../lib/store';
 import Icon, { type IconSize } from './Icon';
 
 type Props = {
   track: Track;
-  size?: CoverSize;
+  resolution?: CoverResolution;
   noHorizontalBorder?: boolean;
   iconSize?: IconSize;
 };
@@ -23,8 +23,8 @@ export default function Cover(props: Props) {
   const { t } = useLingui();
   const coverCacheVersion = useLibraryStore((state) => state.coverCacheVersion);
   const src = getCoverUrl(
-    props.track.path,
-    props.size ?? 'md',
+    props.track.id,
+    props.resolution ?? 'default',
     coverCacheVersion,
   );
 

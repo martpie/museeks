@@ -214,7 +214,7 @@ class Player extends EventEmitter<PlayerEvents> {
       return;
     }
 
-    const coverPath = await getCoverPath(track.path, 'md');
+    const coverPath = await getCoverPath(track.id);
 
     if (this.getTrack()?.id !== track.id) {
       return;

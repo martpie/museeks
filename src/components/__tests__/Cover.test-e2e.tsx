@@ -14,13 +14,16 @@ vi.mock('../../lib/cover', () => ({
     vi.fn<
       (
         path: string,
-        size?: coverModule.CoverSize,
+        resolution?: coverModule.CoverResolution,
         version?: number,
       ) => string | null
     >(),
   getCoverPath:
     vi.fn<
-      (path: string, size?: coverModule.CoverSize) => Promise<string | null>
+      (
+        path: string,
+        resolution?: coverModule.CoverResolution,
+      ) => Promise<string | null>
     >(),
 }));
 
@@ -36,10 +39,10 @@ const VALID_IMAGE_URL_2 =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="blue"/></svg>',
   );
 
-function makeTrack(path: string): Track {
+function makeTrack(id: string): Track {
   return {
-    id: path,
-    path,
+    id,
+    path: `/music/${id}.mp3`,
     title: 'Test Track',
     album: 'Test Album',
     album_artist: 'Test Artist',
@@ -70,7 +73,7 @@ describe('Cover', () => {
     const screen = await render(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/a.mp3')} size="sm" />
+          <Cover track={makeTrack('track-a')} resolution="small" />
         </div>
       </I18nProvider>,
     );
@@ -80,24 +83,18 @@ describe('Cover', () => {
     await expect.element(img).toHaveAttribute('loading', 'lazy');
     await expect.element(img).toHaveAttribute('decoding', 'async');
     await expect.element(img).toHaveAttribute('aria-hidden', 'false');
-    expect(coverModule.getCoverUrl).toHaveBeenCalledWith(
-      '/music/a.mp3',
-      'sm',
-      0,
-    );
+    expect(coverModule.getCoverUrl).toHaveBeenCalledWith('track-a', 'small', 0);
   });
 
   test('falls back cleanly to placeholder when image fails to load and recovers on track switch', async () => {
-    vi.mocked(coverModule.getCoverUrl).mockImplementation((path) =>
-      path === '/music/missing.mp3'
-        ? '/non-existent-cover.jpg'
-        : VALID_IMAGE_URL,
+    vi.mocked(coverModule.getCoverUrl).mockImplementation((id) =>
+      id === 'track-missing' ? '/non-existent-cover.jpg' : VALID_IMAGE_URL,
     );
 
     const screen = await render(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/missing.mp3')} size="md" />
+          <Cover track={makeTrack('track-missing')} />
         </div>
       </I18nProvider>,
     );
@@ -109,7 +106,7 @@ describe('Cover', () => {
     await screen.rerender(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/valid.mp3')} size="md" />
+          <Cover track={makeTrack('track-valid')} />
         </div>
       </I18nProvider>,
     );
@@ -120,11 +117,11 @@ describe('Cover', () => {
   });
 
   test('keeps the previous cover visible when switching tracks without flashing the note placeholder', async () => {
-    vi.mocked(coverModule.getCoverUrl).mockImplementation((path) => {
-      if (path === '/music/track-1.mp3') {
+    vi.mocked(coverModule.getCoverUrl).mockImplementation((id) => {
+      if (id === 'track-1') {
         return VALID_IMAGE_URL;
       }
-      if (path === '/music/track-2.mp3') {
+      if (id === 'track-2') {
         return VALID_IMAGE_URL_2;
       }
       return '/non-existent-cover.jpg';
@@ -133,7 +130,7 @@ describe('Cover', () => {
     const screen = await render(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/track-1.mp3')} size="sm" />
+          <Cover track={makeTrack('track-1')} resolution="small" />
         </div>
       </I18nProvider>,
     );
@@ -146,7 +143,7 @@ describe('Cover', () => {
     await screen.rerender(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/track-2.mp3')} size="sm" />
+          <Cover track={makeTrack('track-2')} resolution="small" />
         </div>
       </I18nProvider>,
     );
@@ -160,7 +157,7 @@ describe('Cover', () => {
     await screen.rerender(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
-          <Cover track={makeTrack('/music/track-no-art.mp3')} size="sm" />
+          <Cover track={makeTrack('track-no-art')} resolution="small" />
         </div>
       </I18nProvider>,
     );
