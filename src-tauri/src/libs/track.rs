@@ -24,11 +24,14 @@ use crate::libs::utils::is_file_valid;
 pub struct Track {
     pub id: String,
     pub path: String, // must be unique, ideally, a PathBuf
+    // Fields used for display
     pub title: String,
     pub album: String,
     pub album_artist: String,
+    pub album_artist_sort: String,
     #[sqlx(json)]
     pub artists: Vec<String>, // JSON
+    // Other Metadata
     #[sqlx(json)]
     pub genres: Vec<String>, // JSON
     pub year: Option<u16>,
@@ -54,6 +57,104 @@ pub struct TrackGroup {
     pub tracks: Vec<Track>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, TS)]
+#[ts(export, export_to = "../../src/generated/typings.ts")]
+pub struct Artist {
+    pub label: String,
+    pub sort_as: String,
+}
+
+pub(crate) fn normalize_album_artist_sort(album_artist: &str) -> String {
+    let trimmed = album_artist.trim();
+
+    let without_the = if let Some(prefix) = trimmed.get(..4) {
+        if prefix.eq_ignore_ascii_case("the ") {
+            &trimmed[4..]
+        } else {
+            trimmed
+        }
+    } else {
+        trimmed
+    };
+
+    let stripped = without_the.trim_start_matches(|c: char| !c.is_alphanumeric());
+
+    if stripped.is_empty() {
+        trimmed.to_string()
+    } else {
+        stripped.to_string()
+    }
+}
+
+/// Fold common Latin diacritics to lowercase ASCII for accent-insensitive sorting.
+/// Non-Latin characters are preserved lowercased.
+pub(crate) fn fold_ascii(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+
+    for c in input.chars() {
+        let folded = match c {
+            'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ą' | 'Ā' | 'Ă' | 'à' | 'á' | 'â' | 'ã' | 'ä'
+            | 'å' | 'ą' | 'ā' | 'ă' | 'ả' | 'ạ' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ' | 'ầ' | 'ấ' | 'ẩ'
+            | 'ẫ' | 'ậ' => Some('a'),
+            'Ç' | 'Ć' | 'Č' | 'ç' | 'ć' | 'č' => Some('c'),
+            'Ð' | 'Đ' | 'ð' | 'đ' => Some('d'),
+            'È' | 'É' | 'Ê' | 'Ë' | 'Ę' | 'Ē' | 'è' | 'é' | 'ê' | 'ë' | 'ę' | 'ē' | 'ẻ' | 'ẽ'
+            | 'ẹ' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' => Some('e'),
+            'Ğ' | 'Ģ' | 'ğ' | 'ģ' => Some('g'),
+            'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' | 'İ' | 'ì' | 'í' | 'î' | 'ï' | 'ī' | 'ı' | 'ỉ' | 'ĩ'
+            | 'ị' => Some('i'),
+            'Ķ' | 'ķ' => Some('k'),
+            'Ł' | 'Ļ' | 'ł' | 'ļ' => Some('l'),
+            'Ñ' | 'Ņ' | 'Ń' | 'ñ' | 'ņ' | 'ń' => Some('n'),
+            'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ơ' | 'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ơ'
+            | 'ỏ' | 'ọ' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ' | 'ờ' | 'ớ' | 'ở' | 'ỡ' | 'ợ' => {
+                Some('o')
+            }
+            'Š' | 'Ś' | 'Ş' | 'š' | 'ś' | 'ş' => Some('s'),
+            'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ū' | 'Ư' | 'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ư' | 'ủ' | 'ũ'
+            | 'ụ' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' => Some('u'),
+            'Ÿ' | 'Ý' | 'ÿ' | 'ý' | 'ỳ' | 'ỹ' | 'ỵ' | 'ỷ' => Some('y'),
+            'Ž' | 'Ź' | 'Ż' | 'ž' | 'ź' | 'ż' => Some('z'),
+            _ => None,
+        };
+
+        if let Some(ch) = folded {
+            out.push(ch);
+        } else {
+            for lc in c.to_lowercase() {
+                out.push(lc);
+            }
+        }
+    }
+
+    out
+}
+
+pub(crate) fn resolve_album_artist_and_sort(
+    album_artist_tag: Option<&str>,
+    album_artist_sort_tag: Option<&str>,
+    artists: &[String],
+) -> (String, String) {
+    // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
+    let album_artist = album_artist_tag
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string())
+        .or_else(|| {
+            artists
+                .iter()
+                .find(|s| !s.trim().is_empty())
+                .map(|s| s.trim().to_string())
+        })
+        .unwrap_or_else(|| "Unknown Artist".to_string());
+
+    let album_artist_sort = album_artist_sort_tag
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| normalize_album_artist_sort(&album_artist));
+
+    (album_artist, album_artist_sort)
+}
+
 /**
  * Generate a Track struct from a Path, or nothing if it is not a valid audio
  * file
@@ -74,14 +175,14 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
             let mut artists: Vec<String> = tag
                 .get_strings(ItemKey::TrackArtist)
                 .map(ToString::to_string)
-                .filter(|s| !s.is_empty())
+                .filter(|s| !s.trim().is_empty())
                 .collect();
 
             if artists.is_empty() {
                 artists = tag
                     .get_strings(ItemKey::AlbumArtist)
                     .map(ToString::to_string)
-                    .filter(|s| !s.is_empty())
+                    .filter(|s| !s.trim().is_empty())
                     .collect();
             }
 
@@ -89,13 +190,11 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
                 artists = vec!["Unknown Artist".into()];
             }
 
-            // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
-            let album_artist = tag
-                .get_string(ItemKey::AlbumArtist)
-                .map(ToString::to_string)
-                .or_else(|| artists.first().cloned())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "Unknown Artist".to_string());
+            let (album_artist, album_artist_sort) = resolve_album_artist_and_sort(
+                tag.get_string(ItemKey::AlbumArtist),
+                tag.get_string(ItemKey::AlbumArtistSortOrder),
+                &artists,
+            );
 
             let id = get_track_id_for_path(path)?;
 
@@ -103,25 +202,30 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
                 .get_string(ItemKey::FlagCompilation)
                 .map_or(false, |v| v == "1" || v.eq_ignore_ascii_case("true"));
 
+            let title = tag
+                .get_string(ItemKey::TrackTitle)
+                .filter(|s| !s.trim().is_empty())
+                .map(ToString::to_string)
+                .unwrap_or_else(|| {
+                    path.file_name()
+                        .and_then(|f| f.to_str())
+                        .unwrap_or("Unknown")
+                        .to_string()
+                });
+
+            let album = tag
+                .get_string(ItemKey::AlbumTitle)
+                .filter(|s| !s.trim().is_empty())
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "Unknown".to_string());
+
             Ok(Track {
                 id,
                 path: path.to_string_lossy().into_owned(),
-                title: tag
-                    .get_string(ItemKey::TrackTitle)
-                    .filter(|s| !s.is_empty())
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| {
-                        path.file_name()
-                            .and_then(|f| f.to_str())
-                            .unwrap_or("Unknown")
-                            .to_string()
-                    }),
-                album: tag
-                    .get_string(ItemKey::AlbumTitle)
-                    .filter(|s| !s.is_empty())
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| "Unknown".to_string()),
+                title,
+                album,
                 album_artist,
+                album_artist_sort,
                 artists,
                 genres: tag
                     .get_strings(ItemKey::Genre)

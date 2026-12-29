@@ -2,6 +2,7 @@ pub mod database;
 pub mod error;
 pub mod events;
 pub mod init;
+pub mod migrations;
 pub mod utils;
 
 /**
@@ -16,3 +17,7 @@ pub mod track;
 #[cfg(test)]
 #[path = "./tests/database_tests.rs"]
 mod database_tests;
+
+#[cfg(test)]
+#[path = "./tests/track_test.rs"]
+mod track_test;

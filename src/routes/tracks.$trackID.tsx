@@ -43,11 +43,14 @@ function ViewTrackDetails() {
   const invalidate = useInvalidate();
   const { t } = useLingui();
 
+  const [isSortEdited, setIsSortEdited] = useState(false);
+
   const [formData, setFormData] = useState<TrackMutation>({
     title: track.title ?? '',
     album: track.album ?? '',
     artists: track.artists,
     album_artist: track.album_artist ?? '',
+    album_artist_sort: track.album_artist_sort ?? '',
     genres: track.genres,
     year: track.year,
     track_no: track.track_no ?? null,
@@ -112,9 +115,32 @@ function ViewTrackDetails() {
             type="text"
             value={formData.album_artist}
             onChange={(e) => {
+              const nextAlbumArtist = e.currentTarget.value;
               setFormData({
                 ...formData,
-                album_artist: e.currentTarget.value,
+                album_artist: nextAlbumArtist,
+                album_artist_sort: isSortEdited
+                  ? formData.album_artist_sort
+                  : nextAlbumArtist === (track.album_artist ?? '')
+                    ? (track.album_artist_sort ?? '')
+                    : '',
+              });
+            }}
+          />
+        </Setting.Section>
+        <Setting.Section>
+          <Setting.Input
+            label={t`Sort as`}
+            description={t`Used to sort the album artist. Leave empty to derive it automatically.`}
+            placeholder={t`Derived from Album Artist`}
+            name="album_artist_sort"
+            type="text"
+            value={formData.album_artist_sort}
+            onChange={(e) => {
+              setIsSortEdited(true);
+              setFormData({
+                ...formData,
+                album_artist_sort: e.currentTarget.value,
               });
             }}
           />

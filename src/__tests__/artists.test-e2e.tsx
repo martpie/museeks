@@ -75,8 +75,8 @@ test('Compilations preset appears only when compilation tracks exist and shows t
   };
 
   vi.spyOn(DatabaseBridge, 'getAllArtists').mockResolvedValue([
-    'Captain_Sleepy',
-    'Desicomix07',
+    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy' },
+    { label: 'Desicomix07', sort_as: 'Desicomix07' },
   ]);
   vi.spyOn(DatabaseBridge, 'hasCompilations').mockResolvedValue(true);
   vi.spyOn(DatabaseBridge, 'getCompilationAlbums').mockResolvedValue([
@@ -117,6 +117,104 @@ test('Compilations preset appears only when compilation tracks exist and shows t
       .element(compilationsLink)
       .toHaveAttribute('data-status', 'active');
     await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test('Artists view groups by sort_as while displaying and routing by label', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const tracks = await DatabaseBridge.getAllTracks();
+  const beatlesTrack = {
+    ...tracks[0],
+    title: 'Come Together',
+    album: 'Abbey Road',
+    album_artist: 'The Beatles',
+    album_artist_sort: 'Beatles',
+    artists: ['The Beatles'],
+  };
+
+  vi.spyOn(DatabaseBridge, 'getAllArtists').mockResolvedValue([
+    { label: 'The Beatles', sort_as: 'Beatles' },
+    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy' },
+  ]);
+  vi.spyOn(DatabaseBridge, 'getArtistTracks').mockImplementation(
+    async (artist) => {
+      if (artist === 'The Beatles') {
+        return [
+          {
+            label: 'Abbey Road',
+            year: 1969,
+            genres: ['rock'],
+            duration: 259,
+            tracks: [beatlesTrack],
+          },
+        ];
+      }
+      return [];
+    },
+  );
+
+  try {
+    await goToArtists();
+
+    // Grouped under B (from sort_as "Beatles") before C, while displaying "The Beatles"
+    const letterGroups = getArtistsNav().getByRole('heading', { level: 5 });
+    await expect.element(letterGroups.nth(0)).toHaveTextContent('B');
+    await expect.element(letterGroups.nth(1)).toHaveTextContent('C');
+
+    const beatlesLink = getArtistsNav().getByRole('link', {
+      name: 'The Beatles',
+    });
+    await expect.element(beatlesLink).toBeInTheDocument();
+    await expect.element(beatlesLink).toHaveAttribute('data-status', 'active');
+    await expect.element(getTrackByName(/Come Together/)).toBeInTheDocument();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test('Track edit form updates album_artist_sort and resets it when album_artist changes', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const tracks = await DatabaseBridge.getAllTracks();
+  const track = tracks[0];
+  const updateSpy = vi.spyOn(DatabaseBridge, 'updateTrack');
+
+  try {
+    // 1. Editing Sort as directly persists the custom value
+    window.location.hash = `#/tracks/${track.id}`;
+    const sortInput = page.getByLabelText('Sort as');
+    await expect.element(sortInput).toHaveValue(track.album_artist_sort);
+    await sortInput.fill('Sleepy, Captain');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(() => updateSpy.mock.calls.length).toBe(1);
+    expect(updateSpy.mock.calls[0][0].album_artist_sort).toBe(
+      'Sleepy, Captain',
+    );
+
+    // 2. Editing Album Artist without touching Sort as clears album_artist_sort,
+    //    and reverting Album Artist restores the original sort value
+    window.location.hash = `#/tracks/${track.id}`;
+    const albumArtistInput = page.getByLabelText('Album Artist');
+    await expect.element(albumArtistInput).toBeInTheDocument();
+    await albumArtistInput.fill('The Strokes');
+    await expect.element(page.getByLabelText('Sort as')).toHaveValue('');
+    await albumArtistInput.fill(track.album_artist);
+    await expect
+      .element(page.getByLabelText('Sort as'))
+      .toHaveValue(track.album_artist_sort);
+    await albumArtistInput.fill('The Strokes');
+    await expect.element(page.getByLabelText('Sort as')).toHaveValue('');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(() => updateSpy.mock.calls.length).toBe(2);
+    expect(updateSpy.mock.calls[1][0].album_artist).toBe('The Strokes');
+    expect(updateSpy.mock.calls[1][0].album_artist_sort).toBe('');
   } finally {
     vi.restoreAllMocks();
   }

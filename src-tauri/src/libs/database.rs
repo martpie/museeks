@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use super::error::AnyResult;
 use super::playlist::Playlist;
-use super::track::{Track, TrackGroup};
+use super::track::{Artist, Track, TrackGroup, fold_ascii, normalize_album_artist_sort};
 
 // Single source of truth for supported audio formats (extension, MIME type).
 // KEEP IN SYNC with Tauri's file associations in tauri.conf.json
@@ -121,7 +121,14 @@ impl DB {
     /**
      * Get tracks (and their content) given a set of document IDs
      */
-    pub async fn update_track(&mut self, track: Track) -> AnyResult<Track> {
+    pub async fn update_track(&mut self, mut track: Track) -> AnyResult<Track> {
+        let trimmed_sort = track.album_artist_sort.trim();
+        track.album_artist_sort = if trimmed_sort.is_empty() {
+            normalize_album_artist_sort(&track.album_artist)
+        } else {
+            trimmed_sort.to_string()
+        };
+
         sqlx::query(
             r#"
             UPDATE tracks SET
@@ -129,6 +136,7 @@ impl DB {
                 title = ?,
                 album = ?,
                 album_artist = ?,
+                album_artist_sort = ?,
                 artists = ?,
                 genres = ?,
                 year = ?,
@@ -145,6 +153,7 @@ impl DB {
         .bind(&track.title)
         .bind(&track.album)
         .bind(&track.album_artist)
+        .bind(&track.album_artist_sort)
         .bind(json!(&track.artists))
         .bind(json!(&track.genres))
         .bind(track.year)
@@ -188,9 +197,24 @@ impl DB {
             sqlx::query(
                 r#"
                 INSERT INTO tracks (
-                    id, path, title, album, album_artist, artists, genres, year,
-                    duration, track_no, track_of, disk_no, disk_of, is_compilation
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    id,
+                    path,
+                    title,
+                    album,
+                    album_artist,
+                    album_artist_sort,
+                    artists,
+                    genres,
+                    year,
+                    duration,
+                    track_no,
+                    track_of,
+                    disk_no,
+                    disk_of,
+                    is_compilation
+                ) VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
                 "#,
             )
             .bind(&track.id)
@@ -198,6 +222,7 @@ impl DB {
             .bind(&track.title)
             .bind(&track.album)
             .bind(&track.album_artist)
+            .bind(&track.album_artist_sort)
             .bind(json!(&track.artists))
             .bind(json!(&track.genres))
             .bind(track.year)
@@ -229,6 +254,7 @@ impl DB {
                     title = ?,
                     album = ?,
                     album_artist = ?,
+                    album_artist_sort = ?,
                     artists = ?,
                     genres = ?,
                     year = ?,
@@ -245,6 +271,7 @@ impl DB {
             .bind(&track.title)
             .bind(&track.album)
             .bind(&track.album_artist)
+            .bind(&track.album_artist_sort)
             .bind(json!(&track.artists))
             .bind(json!(&track.genres))
             .bind(track.year)
@@ -266,17 +293,34 @@ impl DB {
     /**
      * Get the list of artists registered in the database, excluding compilation tracks.
      */
-    pub async fn get_artists(&mut self) -> AnyResult<Vec<String>> {
-        let result: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT album_artist
-             FROM tracks
-             WHERE is_compilation = 0
-             ORDER BY
-               CASE WHEN upper(substr(album_artist, 1, 1)) BETWEEN 'A' AND 'Z' THEN 0 ELSE 1 END,
-               album_artist COLLATE NOCASE;",
+    pub async fn get_artists(&mut self) -> AnyResult<Vec<Artist>> {
+        let mut result = sqlx::query_as::<_, Artist>(
+            "SELECT
+                album_artist AS label,
+                COALESCE(
+                    min(NULLIF(trim(album_artist_sort), '') COLLATE NOCASE),
+                    album_artist
+                ) AS sort_as
+            FROM tracks
+            WHERE is_compilation = 0
+            GROUP BY album_artist;",
         )
         .fetch_all(&mut self.connection)
         .await?;
+
+        // Sort in Rust with ASCII folding so accented Latin characters (e.g. "Édith Piaf")
+        // sort alongside their base letters (A-Z) instead of falling into the "#" bucket.
+        result.sort_by_cached_key(|artist| {
+            let folded_sort = fold_ascii(artist.sort_as.trim());
+            let bucket = u8::from(!folded_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
+
+            (
+                bucket,
+                folded_sort,
+                fold_ascii(&artist.label),
+                artist.label.clone(),
+            )
+        });
 
         Ok(result)
     }

@@ -3,7 +3,8 @@ use sqlx::{Connection, SqliteConnection, sqlite};
 use std::path::PathBuf;
 
 use super::database::DB;
-use super::track::Track;
+use super::migrations::run_migrations;
+use super::track::{Artist, Track};
 
 /** ----------------------------------------------------------------------------
  * Test data
@@ -15,8 +16,9 @@ fn sample_track_1() -> Track {
         path: "/music/artist1/album1/track1.mp3".to_string(),
         title: "Song One".to_string(),
         album: "Album One".to_string(),
-        album_artist: "Artist One".to_string(),
-        artists: vec!["Artist One".to_string()],
+        album_artist: "A Perfect Circle".to_string(),
+        album_artist_sort: "Perfect Circle, A".to_string(),
+        artists: vec!["A Perfect Circle".to_string()],
         genres: vec!["Pop".to_string(), "Rock".to_string()],
         year: Some(2023),
         duration: 210,
@@ -34,8 +36,9 @@ fn sample_track_2() -> Track {
         path: "/music/artist2/album2/track2.mp3".to_string(),
         title: "Song Two".to_string(),
         album: "Album Two".to_string(),
-        album_artist: "Artist Two".to_string(),
-        artists: vec!["Artist Two".to_string()],
+        album_artist: "The Beatles".to_string(),
+        album_artist_sort: "Beatles, The".to_string(),
+        artists: vec!["The Beatles".to_string()],
         genres: vec!["Jazz".to_string()],
         year: None,
         duration: 180,
@@ -53,8 +56,9 @@ fn sample_track_3() -> Track {
         path: "/music/artist3/album3/track3.mp3".to_string(),
         title: "Song Three".to_string(),
         album: "Album Three".to_string(),
-        album_artist: "Artist Three".to_string(),
-        artists: vec!["Artist Three".to_string(), "Artist Four".to_string()],
+        album_artist: "#1 Artist".to_string(),
+        album_artist_sort: "#1 Artist".to_string(),
+        artists: vec!["#1 Artist".to_string()],
         genres: vec!["Hip-Hop".to_string()],
         year: Some(2022),
         duration: 240,
@@ -66,6 +70,46 @@ fn sample_track_3() -> Track {
     }
 }
 
+fn sample_track_beatles_secondary_sort() -> Track {
+    Track {
+        id: "artist-b-2".to_string(),
+        path: "/music/b2.mp3".to_string(),
+        title: "Track B2".to_string(),
+        album: "Album B".to_string(),
+        album_artist: "The Beatles".to_string(),
+        album_artist_sort: "Beatles".to_string(),
+        artists: vec!["The Beatles".to_string()],
+        genres: vec!["Rock".to_string()],
+        year: Some(2024),
+        duration: 180,
+        track_no: Some(1),
+        track_of: Some(1),
+        disk_no: Some(1),
+        disk_of: Some(1),
+        is_compilation: false,
+    }
+}
+
+fn sample_track_compilation() -> Track {
+    Track {
+        id: "artist-compilation".to_string(),
+        path: "/music/compilation.mp3".to_string(),
+        title: "Track C".to_string(),
+        album: "Compilation".to_string(),
+        album_artist: "Various Artists".to_string(),
+        album_artist_sort: "Various Artists".to_string(),
+        artists: vec!["Various Artists".to_string()],
+        genres: vec![],
+        year: Some(2024),
+        duration: 180,
+        track_no: Some(1),
+        track_of: Some(1),
+        disk_no: Some(1),
+        disk_of: Some(1),
+        is_compilation: true,
+    }
+}
+
 async fn get_test_db() -> DB {
     let options = SqliteConnectOptions::new()
         .in_memory(true)
@@ -73,8 +117,7 @@ async fn get_test_db() -> DB {
 
     let mut connection = SqliteConnection::connect_with(&options).await.unwrap();
 
-    sqlx::migrate!("src/migrations")
-        .run(&mut connection)
+    run_migrations(&mut connection)
         .await
         .expect("Failed to run migrations");
 
@@ -115,30 +158,190 @@ async fn test_tracks_db() {
     track_to_update.title = "Song Two Point Five".to_string();
     db.update_track(track_to_update).await.unwrap();
     tracks = db.get_tracks(&vec!["2".to_string()]).await.unwrap();
-    assert_eq!(
-        tracks,
-        vec![Track {
-            id: "2".to_string(),
-            path: "/music/artist2/album2/track2.mp3".to_string(),
-            title: "Song Two Point Five".to_string(),
-            album: "Album Two".to_string(),
-            album_artist: "Artist Two".to_string(),
-            artists: vec!["Artist Two".to_string()],
-            genres: vec!["Jazz".to_string()],
-            year: None,
-            duration: 180,
-            track_no: None,
-            track_of: None,
-            disk_no: None,
-            disk_of: None,
-            is_compilation: false,
-        }]
-    );
+    let mut expected = sample_track_2();
+    expected.title = "Song Two Point Five".to_string();
+    assert_eq!(tracks, vec![expected]);
 
     // Test deletion
     db.remove_tracks(&vec!["2".to_string()]).await.unwrap();
     all_tracks = db.get_all_tracks().await.unwrap();
     assert_eq!(all_tracks, vec![sample_track_1(), sample_track_3()]);
+}
+
+/** ----------------------------------------------------------------------------
+ * Integration Test - Artists Sorting
+ * -------------------------------------------------------------------------- */
+
+#[tokio::test]
+async fn test_get_artists_uses_sort_as_and_excludes_compilations() {
+    let mut db = get_test_db().await;
+
+    db.insert_tracks(vec![
+        sample_track_1(),
+        sample_track_2(),
+        // Duplicate display artist with a lexicographically lower sort key.
+        sample_track_beatles_secondary_sort(),
+        // Compilation artists must be excluded from get_artists.
+        sample_track_compilation(),
+        sample_track_3(),
+    ])
+    .await
+    .unwrap();
+
+    let artists: Vec<Artist> = db.get_artists().await.unwrap();
+
+    assert_eq!(artists.len(), 3);
+    assert!(
+        artists
+            .iter()
+            .all(|artist| artist.label != "Various Artists")
+    );
+
+    // Order is based on sort_as and groups symbols after A-Z labels.
+    assert_eq!(artists[0].label, "The Beatles");
+    assert_eq!(artists[0].sort_as, "Beatles");
+
+    assert_eq!(artists[1].label, "A Perfect Circle");
+    assert_eq!(artists[1].sort_as, "Perfect Circle, A");
+
+    assert_eq!(artists[2].label, "#1 Artist");
+    assert_eq!(artists[2].sort_as, "#1 Artist");
+}
+
+#[tokio::test]
+async fn test_get_artists_accent_folding_and_min_sensitivity() {
+    let mut db = get_test_db().await;
+
+    let make_track = |id: &str, artist: &str, sort_as: &str| Track {
+        id: id.to_string(),
+        path: format!("/music/{id}.mp3"),
+        title: format!("Title {id}"),
+        album: "Album".to_string(),
+        album_artist: artist.to_string(),
+        album_artist_sort: sort_as.to_string(),
+        artists: vec![artist.to_string()],
+        genres: vec![],
+        year: None,
+        duration: 180,
+        track_no: None,
+        track_of: None,
+        disk_no: None,
+        disk_of: None,
+        is_compilation: false,
+    };
+
+    db.insert_tracks(vec![
+        // Accented artist should sort under E between Ed Sheeran and Elton John
+        make_track("1", "Elton John", "Elton John"),
+        make_track("2", "Édith Piaf", "Édith Piaf"),
+        make_track("3", "Ed Sheeran", "Ed Sheeran"),
+        // Empty/whitespace sort_as on one track must not override a valid sort_as
+        make_track("4", "The Beatles", "   "),
+        make_track("5", "The Beatles", "Beatles"),
+        // Case-insensitive min() should pick "abba" over "Zebra"
+        make_track("6", "Mixed Case", "Zebra"),
+        make_track("7", "Mixed Case", "abba"),
+        // Digits & non-Latin scripts go into the "#" bucket after A-Z
+        make_track("8", "50 Cent", "50 Cent"),
+        make_track("9", "東京事変", "東京事変"),
+    ])
+    .await
+    .unwrap();
+
+    let artists = db.get_artists().await.unwrap();
+    let labels: Vec<&str> = artists.iter().map(|a| a.label.as_str()).collect();
+
+    assert_eq!(
+        labels,
+        vec![
+            "Mixed Case",
+            "The Beatles",
+            "Ed Sheeran",
+            "Édith Piaf",
+            "Elton John",
+            "50 Cent",
+            "東京事変",
+        ]
+    );
+    assert_eq!(artists[0].sort_as, "abba");
+    assert_eq!(artists[1].sort_as, "Beatles");
+}
+
+#[tokio::test]
+async fn test_update_track_normalizes_empty_and_padded_album_artist_sort() {
+    let mut db = get_test_db().await;
+    db.insert_tracks(vec![sample_track_2()]).await.unwrap();
+
+    // Clearing album_artist_sort to empty/whitespace recomputes normalized value
+    let mut cleared = sample_track_2();
+    cleared.album_artist = "The Strokes".to_string();
+    cleared.album_artist_sort = "   ".to_string();
+    let updated = db.update_track(cleared).await.unwrap();
+    assert_eq!(updated.album_artist_sort, "Strokes");
+
+    let fetched = db.get_tracks(&vec!["2".to_string()]).await.unwrap();
+    assert_eq!(fetched[0].album_artist_sort, "Strokes");
+
+    // Custom sort key is trimmed on save
+    let mut custom = fetched[0].clone();
+    custom.album_artist_sort = "  Strokes, The  ".to_string();
+    let updated_custom = db.update_track(custom).await.unwrap();
+    assert_eq!(updated_custom.album_artist_sort, "Strokes, The");
+}
+
+#[tokio::test]
+async fn test_migration_04_backfills_album_artist_sort() {
+    let options = SqliteConnectOptions::new().in_memory(true);
+    let mut connection = SqliteConnection::connect_with(&options).await.unwrap();
+
+    // Apply migrations 01..03 to simulate an existing DB before migration 04
+    sqlx::migrate!("src/migrations")
+        .run_direct(Some(3), &mut connection, false)
+        .await
+        .unwrap();
+
+    for (id, artist) in [
+        ("pre-1", "The Beatles"),
+        ("pre-2", "-M-"),
+        ("pre-3", "50 Cent"),
+        ("pre-4", "   "),
+    ] {
+        sqlx::query(
+            "INSERT INTO tracks (id, path, title, album, album_artist, artists, genres, duration, is_compilation)
+             VALUES (?, ?, 'Song', 'Album', ?, '[]', '[]', 200, 0)",
+        )
+        .bind(id)
+        .bind(format!("/music/{id}.mp3"))
+        .bind(artist)
+        .execute(&mut connection)
+        .await
+        .unwrap();
+    }
+
+    // Run full migration pipeline (migration 04 + Rust backfill)
+    run_migrations(&mut connection).await.unwrap();
+
+    let get_sort = async |conn: &mut SqliteConnection, id: &str| -> String {
+        sqlx::query_scalar("SELECT album_artist_sort FROM tracks WHERE id = ?")
+            .bind(id)
+            .fetch_one(conn)
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(get_sort(&mut connection, "pre-1").await, "Beatles");
+    assert_eq!(get_sort(&mut connection, "pre-2").await, "M-");
+    assert_eq!(get_sort(&mut connection, "pre-3").await, "50 Cent");
+    assert_eq!(get_sort(&mut connection, "pre-4").await, "");
+
+    // A manual edit is preserved and a second run_migrations call is a no-op
+    sqlx::query("UPDATE tracks SET album_artist_sort = 'Beatles, The' WHERE id = 'pre-1'")
+        .execute(&mut connection)
+        .await
+        .unwrap();
+
+    run_migrations(&mut connection).await.unwrap();
+    assert_eq!(get_sort(&mut connection, "pre-1").await, "Beatles, The");
 }
 
 /** ----------------------------------------------------------------------------
