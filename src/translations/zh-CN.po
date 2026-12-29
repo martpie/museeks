@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "艺术家"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:165
+#: src/routes/playlists.tsx:166
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "播放列表"
@@ -396,19 +396,19 @@ msgstr "复制"
 msgid "Export"
 msgstr "导出"
 
-#: src/routes/playlists.tsx:140
+#: src/routes/playlists.tsx:141
 msgid "You haven't created any playlist yet"
 msgstr "您还没有创建任何播放列表"
 
-#: src/routes/playlists.tsx:144
+#: src/routes/playlists.tsx:145
 msgid "create one now"
 msgstr "现在创建一个"
 
-#: src/routes/playlists.tsx:153
+#: src/routes/playlists.tsx:154
 msgid "No playlist selected"
 msgstr "未选择播放列表"
 
-#: src/routes/playlists.tsx:170
+#: src/routes/playlists.tsx:171
 msgid "New Playlist"
 msgstr "新播放列表"
 

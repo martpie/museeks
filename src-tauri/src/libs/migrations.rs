@@ -7,12 +7,13 @@ use super::track::normalize_album_artist_sort;
 
 /// Identifies a scanner improvement that existing libraries benefit from re-scanning.
 /// Adding a variant here requires adding its translated label in `src/lib/scan-versions.ts`.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../src/generated/typings.ts")]
 pub enum ScanChange {
     /// Migration 04: `ALBUMARTISTSORT` / `ARTISTSORT` tags for better artist sorting
     #[serde(rename = "04_add_album_artist_sort_column")]
-    M04AlbumArtistSort,
+    _04_add_album_artist_sort_column,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -27,7 +28,7 @@ pub struct ScanStatus {
 /// Bump `CURRENT_SCAN_VERSION` whenever a new entry is appended.
 const SCAN_CHANGES: &[(u32, ScanChange)] = &[
     // Migration 04: album_artist_sort column + ALBUMARTISTSORT / ARTISTSORT tags
-    (1, ScanChange::M04AlbumArtistSort),
+    (1, ScanChange::_04_add_album_artist_sort_column),
 ];
 
 pub const CURRENT_SCAN_VERSION: u32 = 1;

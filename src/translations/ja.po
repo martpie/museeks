@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "アーティスト"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:165
+#: src/routes/playlists.tsx:166
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "プレイリスト"
@@ -396,19 +396,19 @@ msgstr "複製"
 msgid "Export"
 msgstr "エクスポート"
 
-#: src/routes/playlists.tsx:140
+#: src/routes/playlists.tsx:141
 msgid "You haven't created any playlist yet"
 msgstr "まだプレイリストを作成していません"
 
-#: src/routes/playlists.tsx:144
+#: src/routes/playlists.tsx:145
 msgid "create one now"
 msgstr "今すぐ作成"
 
-#: src/routes/playlists.tsx:153
+#: src/routes/playlists.tsx:154
 msgid "No playlist selected"
 msgstr "プレイリストが選択されていません"
 
-#: src/routes/playlists.tsx:170
+#: src/routes/playlists.tsx:171
 msgid "New Playlist"
 msgstr "新しいプレイリスト"
 

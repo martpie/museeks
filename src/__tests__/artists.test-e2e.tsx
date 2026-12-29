@@ -75,8 +75,8 @@ test('Compilations preset appears only when compilation tracks exist and shows t
   };
 
   vi.spyOn(DatabaseBridge, 'getAllArtists').mockResolvedValue([
-    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy' },
-    { label: 'Desicomix07', sort_as: 'Desicomix07' },
+    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy', grouping_label: 'C' },
+    { label: 'Desicomix07', sort_as: 'Desicomix07', grouping_label: 'D' },
   ]);
   vi.spyOn(DatabaseBridge, 'hasCompilations').mockResolvedValue(true);
   vi.spyOn(DatabaseBridge, 'getCompilationAlbums').mockResolvedValue([
@@ -137,8 +137,8 @@ test('Artists view groups by sort_as while displaying and routing by label', asy
   };
 
   vi.spyOn(DatabaseBridge, 'getAllArtists').mockResolvedValue([
-    { label: 'The Beatles', sort_as: 'Beatles' },
-    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy' },
+    { label: 'The Beatles', sort_as: 'Beatles', grouping_label: 'B' },
+    { label: 'Captain_Sleepy', sort_as: 'Captain_Sleepy', grouping_label: 'C' },
   ]);
   vi.spyOn(DatabaseBridge, 'getArtistTracks').mockImplementation(
     async (artist) => {

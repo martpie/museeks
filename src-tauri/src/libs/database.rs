@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use super::error::AnyResult;
 use super::migrations;
 use super::playlist::Playlist;
-use super::track::{Artist, Track, TrackGroup, fold_ascii, normalize_album_artist_sort};
+use super::track::{
+    Artist, Track, TrackGroup, fold_ascii, grouping_label_for, normalize_album_artist_sort,
+};
 
 // Single source of truth for supported audio formats (extension, MIME type).
 // KEEP IN SYNC with Tauri's file associations in tauri.conf.json
@@ -309,11 +311,16 @@ impl DB {
         .fetch_all(&mut self.connection)
         .await?;
 
+        for artist in &mut result {
+            let folded_sort = fold_ascii(artist.sort_as.trim());
+            artist.grouping_label = grouping_label_for(&folded_sort);
+        }
+
         // Sort in Rust with ASCII folding so accented Latin characters (e.g. "Édith Piaf")
         // sort alongside their base letters (A-Z) instead of falling into the "#" bucket.
         result.sort_by_cached_key(|artist| {
             let folded_sort = fold_ascii(artist.sort_as.trim());
-            let bucket = u8::from(!folded_sort.starts_with(|c: char| c.is_ascii_alphabetic()));
+            let bucket = u8::from(artist.grouping_label == "#");
 
             (
                 bucket,
@@ -423,18 +430,32 @@ impl DB {
             .fetch_all(&mut self.connection)
             .await?;
 
-        // Ensure the playlists are sorted alphabetically (case-insensitive) for better UX
-        playlists.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        for playlist in &mut playlists {
+            let folded = fold_ascii(playlist.name.trim());
+            playlist.grouping_label = grouping_label_for(&folded);
+        }
+
+        // Sort alphabetically with ASCII folding so grouping_label and ordering stay in sync
+        playlists.sort_by_cached_key(|playlist| {
+            let folded = fold_ascii(playlist.name.trim());
+            let bucket = u8::from(playlist.grouping_label == "#");
+
+            (bucket, folded, playlist.name.clone())
+        });
 
         Ok(playlists)
     }
 
     /** Get a single playlist by ID */
     pub async fn get_playlist(&mut self, playlist_id: &String) -> AnyResult<Option<Playlist>> {
-        let playlist = sqlx::query_as::<_, Playlist>("SELECT * FROM playlists WHERE id = ?")
+        let mut playlist = sqlx::query_as::<_, Playlist>("SELECT * FROM playlists WHERE id = ?")
             .bind(playlist_id)
             .fetch_optional(&mut self.connection)
             .await?;
+
+        if let Some(ref mut p) = playlist {
+            p.grouping_label = grouping_label_for(&fold_ascii(p.name.trim()));
+        }
 
         Ok(playlist)
     }
@@ -449,9 +470,11 @@ impl DB {
         let playlist_path: Option<String> =
             import_path.map(|path| path.to_str().unwrap().to_string());
 
+        let grouping_label = grouping_label_for(&fold_ascii(name.trim()));
         let playlist = Playlist {
             id: uuid::Uuid::new_v4().to_string(),
             name,
+            grouping_label,
             tracks: tracks_ids,
             import_path: playlist_path,
         };

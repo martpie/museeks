@@ -5,7 +5,6 @@ import React, { useCallback, useMemo, useRef } from 'react';
 
 import Flexbox from '../elements/Flexbox';
 import Scrollable from '../elements/Scrollable';
-import { stripAccents } from '../lib/utils-library';
 import type { SideNavLinkProps } from './SideNavLink';
 
 type Props = {
@@ -39,19 +38,9 @@ export default function SideNav(props: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  // Let's group the children by first character
+  // Group children by their precomputed groupingLabel (from Rust)
   const groupedChildren = useMemo(() => {
-    const groups = groupBy(props.children, (child) => {
-      const labelForGrouping = child.props.groupingLabel ?? child.props.label;
-      const firstChar =
-        stripAccents(labelForGrouping).toUpperCase().trim()[0] ?? '';
-      const code = firstChar.charCodeAt(0);
-
-      // Group under # if the first character is not a letter
-      return code >= 65 && code <= 90 ? firstChar : '#';
-    });
-
-    return groups;
+    return groupBy(props.children, (child) => child.props.groupingLabel ?? '#');
   }, [props.children]);
 
   const onKeyDown = useCallback(

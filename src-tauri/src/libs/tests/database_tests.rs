@@ -264,7 +264,12 @@ async fn test_get_artists_accent_folding_and_min_sensitivity() {
         ]
     );
     assert_eq!(artists[0].sort_as, "abba");
+    assert_eq!(artists[0].grouping_label, "A");
     assert_eq!(artists[1].sort_as, "Beatles");
+    assert_eq!(artists[1].grouping_label, "B");
+    assert_eq!(artists[3].grouping_label, "E");
+    assert_eq!(artists[5].grouping_label, "#");
+    assert_eq!(artists[6].grouping_label, "#");
 }
 
 #[tokio::test]
@@ -347,7 +352,7 @@ async fn test_migration_04_backfills_album_artist_sort() {
     let status = get_scan_status(&mut connection).await.unwrap();
     assert_eq!(status.version, 0);
     assert_eq!(status.current_version, CURRENT_SCAN_VERSION);
-    assert_eq!(status.pending_changes, vec![ScanChange::M04AlbumArtistSort]);
+    assert_eq!(status.pending_changes, vec![ScanChange::_04_add_album_artist_sort_column]);
 }
 
 #[tokio::test]
@@ -363,7 +368,7 @@ async fn test_fresh_db_sets_current_scan_version() {
     assert_eq!(outdated.version, 0);
     assert_eq!(
         outdated.pending_changes,
-        vec![ScanChange::M04AlbumArtistSort]
+        vec![ScanChange::_04_add_album_artist_sort_column]
     );
 
     db.set_scan_version(CURRENT_SCAN_VERSION).await.unwrap();

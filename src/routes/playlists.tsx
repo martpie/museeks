@@ -118,6 +118,7 @@ function ViewPlaylists() {
         <SideNavLink
           key={playlist.id}
           label={playlist.name}
+          groupingLabel={playlist.grouping_label}
           id={playlist.id}
           linkOptions={{
             to: '/playlists/$playlistID',

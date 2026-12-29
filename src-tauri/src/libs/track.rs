@@ -62,6 +62,15 @@ pub struct TrackGroup {
 pub struct Artist {
     pub label: String,
     pub sort_as: String,
+    #[sqlx(skip)]
+    pub grouping_label: String,
+}
+
+pub(crate) fn grouping_label_for(folded: &str) -> String {
+    match folded.chars().next() {
+        Some(c) if c.is_ascii_alphabetic() => c.to_ascii_uppercase().to_string(),
+        _ => "#".to_string(),
+    }
 }
 
 pub(crate) fn normalize_album_artist_sort(album_artist: &str) -> String {
