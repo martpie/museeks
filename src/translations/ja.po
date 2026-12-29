@@ -14,42 +14,42 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:38
+#: src/api/LibraryAPI.ts:39
 msgid "{0} track(s) were refreshed."
 msgstr "{0} 曲が更新されました。"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:39
+#: src/api/LibraryAPI.ts:40
 msgid "{0} track(s) were added to the library."
 msgstr "{0} 曲がライブラリに追加されました。"
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:46
+#: src/api/LibraryAPI.ts:47
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} 個のプレイリストがライブラリに追加されました。"
 
-#: src/api/LibraryAPI.ts:67
+#: src/api/LibraryAPI.ts:71
 msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 msgstr "すべてのトラックデータがベースファイルから更新されますが、元のファイルは変更されません。Museeks固有の編集は全てリセットされます。"
 
-#: src/api/LibraryAPI.ts:69
+#: src/api/LibraryAPI.ts:73
 msgid "Refresh all tracks?"
 msgstr "すべてのトラックを更新しますか？"
 
-#: src/api/LibraryAPI.ts:71
+#: src/api/LibraryAPI.ts:75
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
-#: src/routes/tracks.$trackID.tsx:283
+#: src/routes/tracks.$trackID.tsx:284
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/api/LibraryAPI.ts:72
-#: src/routes/__root.tsx:88
+#: src/api/LibraryAPI.ts:76
+#: src/routes/__root.tsx:91
 #: src/routes/settings.library.tsx:115
 msgid "Refresh"
 msgstr "更新"
 
-#: src/api/LibraryAPI.ts:130
+#: src/api/LibraryAPI.ts:133
 msgid "Library was reset"
 msgstr "ライブラリがリセットされました"
 
@@ -288,12 +288,12 @@ msgid "Track list sorting options"
 msgstr ""
 
 #: src/components/TrackListHeader.tsx:26
-#: src/routes/tracks.$trackID.tsx:91
+#: src/routes/tracks.$trackID.tsx:89
 msgid "Title"
 msgstr "タイトル"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:267
+#: src/routes/tracks.$trackID.tsx:268
 msgid "Duration"
 msgstr "再生時間"
 
@@ -302,12 +302,12 @@ msgid "Artist"
 msgstr "アーティスト"
 
 #: src/components/TrackListHeader.tsx:41
-#: src/routes/tracks.$trackID.tsx:102
+#: src/routes/tracks.$trackID.tsx:100
 msgid "Album"
 msgstr "アルバム"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:165
+#: src/routes/tracks.$trackID.tsx:166
 msgid "Genre"
 msgstr "ジャンル"
 
@@ -345,24 +345,24 @@ msgstr "音量"
 msgid "better artist sorting"
 msgstr "アーティスト並び替えの改善"
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 #: src/routes/settings.library.tsx:126
 msgid "Library refresh recommended to pick up newer metadata ({reasons})."
 msgstr "新しいメタデータ（{reasons}）を読み込むため、ライブラリの更新をおすすめします。"
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 msgid "You can always refresh later from Settings."
 msgstr "後で設定からいつでも更新できます。"
 
-#: src/routes/__root.tsx:86
+#: src/routes/__root.tsx:89
 msgid "Library update available"
 msgstr "ライブラリの更新があります"
 
-#: src/routes/__root.tsx:89
+#: src/routes/__root.tsx:92
 msgid "Later"
 msgstr "後で"
 
-#: src/routes/__root.tsx:129
+#: src/routes/__root.tsx:132
 msgid "Application main content"
 msgstr ""
 
@@ -630,71 +630,71 @@ msgid "Dark"
 msgstr "ダーク"
 
 #. placeholder {0}: track.title
-#: src/routes/tracks.$trackID.tsx:87
+#: src/routes/tracks.$trackID.tsx:85
 msgid "Edit \"{0}\""
 msgstr "「{0}」を編集"
 
-#: src/routes/tracks.$trackID.tsx:113
+#: src/routes/tracks.$trackID.tsx:111
 msgid "Album Artist"
 msgstr "アルバムアーティスト"
 
-#: src/routes/tracks.$trackID.tsx:133
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Sort as"
 msgstr "並び替え名"
 
-#: src/routes/tracks.$trackID.tsx:134
+#: src/routes/tracks.$trackID.tsx:136
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
 msgstr "アルバムアーティストの並び替えに使用されます。空のままにすると自動的に設定されます。"
 
-#: src/routes/tracks.$trackID.tsx:135
+#: src/routes/tracks.$trackID.tsx:137
 msgid "Derived from Album Artist"
 msgstr "アルバムアーティストから自動設定"
 
-#: src/routes/tracks.$trackID.tsx:150
+#: src/routes/tracks.$trackID.tsx:151
 msgid "Track Artists"
 msgstr "トラックアーティスト"
 
-#: src/routes/tracks.$trackID.tsx:151
+#: src/routes/tracks.$trackID.tsx:152
 msgid "You can add multiple artists with commas"
 msgstr "カンマで区切って複数のアーティストを追加できます"
 
-#: src/routes/tracks.$trackID.tsx:166
+#: src/routes/tracks.$trackID.tsx:167
 msgid "You can add multiple genres with commas"
 msgstr "カンマで区切って複数のジャンルを追加できます"
 
-#: src/routes/tracks.$trackID.tsx:180
+#: src/routes/tracks.$trackID.tsx:181
 msgid "Year"
 msgstr "年"
 
-#: src/routes/tracks.$trackID.tsx:194
+#: src/routes/tracks.$trackID.tsx:195
 msgid "Track Nº"
 msgstr "トラック番号"
 
-#: src/routes/tracks.$trackID.tsx:208
-#: src/routes/tracks.$trackID.tsx:240
+#: src/routes/tracks.$trackID.tsx:209
+#: src/routes/tracks.$trackID.tsx:241
 msgid "Of"
 msgstr "/"
 
-#: src/routes/tracks.$trackID.tsx:226
+#: src/routes/tracks.$trackID.tsx:227
 msgid "Disk Nº"
 msgstr "ディスク番号"
 
-#: src/routes/tracks.$trackID.tsx:257
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:258
+#: src/routes/tracks.$trackID.tsx:259
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:275
+#: src/routes/tracks.$trackID.tsx:276
 msgid "Path"
 msgstr "パス"
 
-#: src/routes/tracks.$trackID.tsx:286
+#: src/routes/tracks.$trackID.tsx:287
 msgid "Save"
 msgstr "保存"
 
-#: src/routes/tracks.$trackID.tsx:291
+#: src/routes/tracks.$trackID.tsx:292
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "「保存」をクリックするとライブラリデータのみが更新され、元のファイルには保存されません。"

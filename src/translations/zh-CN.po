@@ -14,42 +14,42 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:38
+#: src/api/LibraryAPI.ts:39
 msgid "{0} track(s) were refreshed."
 msgstr "{0} 首音轨已刷新。"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:39
+#: src/api/LibraryAPI.ts:40
 msgid "{0} track(s) were added to the library."
 msgstr "{0} 首音轨已添加到音乐库。"
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:46
+#: src/api/LibraryAPI.ts:47
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} 个播放列表已添加到音乐库。"
 
-#: src/api/LibraryAPI.ts:67
+#: src/api/LibraryAPI.ts:71
 msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 msgstr "所有音轨数据将从基础文件更新，但您的原始文件不会被修改。您可能做过的任何 Museeks 特定编辑将被重置。"
 
-#: src/api/LibraryAPI.ts:69
+#: src/api/LibraryAPI.ts:73
 msgid "Refresh all tracks?"
 msgstr "刷新所有音轨？"
 
-#: src/api/LibraryAPI.ts:71
+#: src/api/LibraryAPI.ts:75
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
-#: src/routes/tracks.$trackID.tsx:283
+#: src/routes/tracks.$trackID.tsx:284
 msgid "Cancel"
 msgstr "取消"
 
-#: src/api/LibraryAPI.ts:72
-#: src/routes/__root.tsx:88
+#: src/api/LibraryAPI.ts:76
+#: src/routes/__root.tsx:91
 #: src/routes/settings.library.tsx:115
 msgid "Refresh"
 msgstr "刷新"
 
-#: src/api/LibraryAPI.ts:130
+#: src/api/LibraryAPI.ts:133
 msgid "Library was reset"
 msgstr "音乐库已重置"
 
@@ -288,12 +288,12 @@ msgid "Track list sorting options"
 msgstr ""
 
 #: src/components/TrackListHeader.tsx:26
-#: src/routes/tracks.$trackID.tsx:91
+#: src/routes/tracks.$trackID.tsx:89
 msgid "Title"
 msgstr "标题"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:267
+#: src/routes/tracks.$trackID.tsx:268
 msgid "Duration"
 msgstr "时长"
 
@@ -302,12 +302,12 @@ msgid "Artist"
 msgstr "艺术家"
 
 #: src/components/TrackListHeader.tsx:41
-#: src/routes/tracks.$trackID.tsx:102
+#: src/routes/tracks.$trackID.tsx:100
 msgid "Album"
 msgstr "专辑"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:165
+#: src/routes/tracks.$trackID.tsx:166
 msgid "Genre"
 msgstr "流派"
 
@@ -345,24 +345,24 @@ msgstr "音量"
 msgid "better artist sorting"
 msgstr "更佳的艺术家排序"
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 #: src/routes/settings.library.tsx:126
 msgid "Library refresh recommended to pick up newer metadata ({reasons})."
 msgstr "建议刷新音乐库以读取新的元数据（{reasons}）。"
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 msgid "You can always refresh later from Settings."
 msgstr "你随时可以在设置中稍后刷新。"
 
-#: src/routes/__root.tsx:86
+#: src/routes/__root.tsx:89
 msgid "Library update available"
 msgstr "有可用的音乐库更新"
 
-#: src/routes/__root.tsx:89
+#: src/routes/__root.tsx:92
 msgid "Later"
 msgstr "稍后"
 
-#: src/routes/__root.tsx:129
+#: src/routes/__root.tsx:132
 msgid "Application main content"
 msgstr ""
 
@@ -630,71 +630,71 @@ msgid "Dark"
 msgstr "深色"
 
 #. placeholder {0}: track.title
-#: src/routes/tracks.$trackID.tsx:87
+#: src/routes/tracks.$trackID.tsx:85
 msgid "Edit \"{0}\""
 msgstr "编辑 \"{0}\""
 
-#: src/routes/tracks.$trackID.tsx:113
+#: src/routes/tracks.$trackID.tsx:111
 msgid "Album Artist"
 msgstr "专辑艺术家"
 
-#: src/routes/tracks.$trackID.tsx:133
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Sort as"
 msgstr "排序为"
 
-#: src/routes/tracks.$trackID.tsx:134
+#: src/routes/tracks.$trackID.tsx:136
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
 msgstr "用于排序专辑艺术家。留空则自动生成。"
 
-#: src/routes/tracks.$trackID.tsx:135
+#: src/routes/tracks.$trackID.tsx:137
 msgid "Derived from Album Artist"
 msgstr "根据专辑艺术家自动生成"
 
-#: src/routes/tracks.$trackID.tsx:150
+#: src/routes/tracks.$trackID.tsx:151
 msgid "Track Artists"
 msgstr "音轨艺术家"
 
-#: src/routes/tracks.$trackID.tsx:151
+#: src/routes/tracks.$trackID.tsx:152
 msgid "You can add multiple artists with commas"
 msgstr "您可以用逗号添加多个艺术家"
 
-#: src/routes/tracks.$trackID.tsx:166
+#: src/routes/tracks.$trackID.tsx:167
 msgid "You can add multiple genres with commas"
 msgstr "您可以用逗号添加多个流派"
 
-#: src/routes/tracks.$trackID.tsx:180
+#: src/routes/tracks.$trackID.tsx:181
 msgid "Year"
 msgstr "年份"
 
-#: src/routes/tracks.$trackID.tsx:194
+#: src/routes/tracks.$trackID.tsx:195
 msgid "Track Nº"
 msgstr "音轨编号"
 
-#: src/routes/tracks.$trackID.tsx:208
-#: src/routes/tracks.$trackID.tsx:240
+#: src/routes/tracks.$trackID.tsx:209
+#: src/routes/tracks.$trackID.tsx:241
 msgid "Of"
 msgstr "共"
 
-#: src/routes/tracks.$trackID.tsx:226
+#: src/routes/tracks.$trackID.tsx:227
 msgid "Disk Nº"
 msgstr "磁盘编号"
 
-#: src/routes/tracks.$trackID.tsx:257
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:258
+#: src/routes/tracks.$trackID.tsx:259
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:275
+#: src/routes/tracks.$trackID.tsx:276
 msgid "Path"
 msgstr "路径"
 
-#: src/routes/tracks.$trackID.tsx:286
+#: src/routes/tracks.$trackID.tsx:287
 msgid "Save"
 msgstr "保存"
 
-#: src/routes/tracks.$trackID.tsx:291
+#: src/routes/tracks.$trackID.tsx:292
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "点击\"保存\"只会更新音乐库数据，但不会保存到原始文件。"

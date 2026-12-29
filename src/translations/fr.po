@@ -14,42 +14,42 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:38
+#: src/api/LibraryAPI.ts:39
 msgid "{0} track(s) were refreshed."
 msgstr "{0} piste(s) ont été actualisée(s)."
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:39
+#: src/api/LibraryAPI.ts:40
 msgid "{0} track(s) were added to the library."
 msgstr "{0} piste(s) ont été ajoutée(s) à la bibliothèque."
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:46
+#: src/api/LibraryAPI.ts:47
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} playlist(s) ont été ajoutée(s) à la bibliothèque."
 
-#: src/api/LibraryAPI.ts:67
+#: src/api/LibraryAPI.ts:71
 msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 msgstr "Toutes les informations des pistes seront mises à jour à partir des fichiers d'origine, mais vos fichiers d'origine ne seront pas modifiés. Toutes les modifications spécifiques à Museeks que vous avez pu faire seront réinitialisées."
 
-#: src/api/LibraryAPI.ts:69
+#: src/api/LibraryAPI.ts:73
 msgid "Refresh all tracks?"
 msgstr "Rafraîchir toutes les pistes ?"
 
-#: src/api/LibraryAPI.ts:71
+#: src/api/LibraryAPI.ts:75
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
-#: src/routes/tracks.$trackID.tsx:283
+#: src/routes/tracks.$trackID.tsx:284
 msgid "Cancel"
 msgstr "Annuler"
 
-#: src/api/LibraryAPI.ts:72
-#: src/routes/__root.tsx:88
+#: src/api/LibraryAPI.ts:76
+#: src/routes/__root.tsx:91
 #: src/routes/settings.library.tsx:115
 msgid "Refresh"
 msgstr "Rafraîchir"
 
-#: src/api/LibraryAPI.ts:130
+#: src/api/LibraryAPI.ts:133
 msgid "Library was reset"
 msgstr "La bibliothèque a été réinitialisée"
 
@@ -288,12 +288,12 @@ msgid "Track list sorting options"
 msgstr "Options de tri de la liste des pistes"
 
 #: src/components/TrackListHeader.tsx:26
-#: src/routes/tracks.$trackID.tsx:91
+#: src/routes/tracks.$trackID.tsx:89
 msgid "Title"
 msgstr "Titre"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:267
+#: src/routes/tracks.$trackID.tsx:268
 msgid "Duration"
 msgstr "Durée"
 
@@ -302,12 +302,12 @@ msgid "Artist"
 msgstr "Artiste"
 
 #: src/components/TrackListHeader.tsx:41
-#: src/routes/tracks.$trackID.tsx:102
+#: src/routes/tracks.$trackID.tsx:100
 msgid "Album"
 msgstr "Album"
 
 #: src/components/TrackListHeader.tsx:46
-#: src/routes/tracks.$trackID.tsx:165
+#: src/routes/tracks.$trackID.tsx:166
 msgid "Genre"
 msgstr "Genre"
 
@@ -345,24 +345,24 @@ msgstr "Volume"
 msgid "better artist sorting"
 msgstr "meilleur tri des artistes"
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 #: src/routes/settings.library.tsx:126
 msgid "Library refresh recommended to pick up newer metadata ({reasons})."
 msgstr "Un rafraîchissement de la bibliothèque est recommandé pour récupérer de nouvelles métadonnées ({reasons})."
 
-#: src/routes/__root.tsx:84
+#: src/routes/__root.tsx:87
 msgid "You can always refresh later from Settings."
 msgstr "Vous pourrez toujours rafraîchir plus tard depuis les Paramètres."
 
-#: src/routes/__root.tsx:86
+#: src/routes/__root.tsx:89
 msgid "Library update available"
 msgstr "Mise à jour de la bibliothèque disponible"
 
-#: src/routes/__root.tsx:89
+#: src/routes/__root.tsx:92
 msgid "Later"
 msgstr "Plus tard"
 
-#: src/routes/__root.tsx:129
+#: src/routes/__root.tsx:132
 msgid "Application main content"
 msgstr "Contenu principal de l'application"
 
@@ -630,71 +630,71 @@ msgid "Dark"
 msgstr "Sombre"
 
 #. placeholder {0}: track.title
-#: src/routes/tracks.$trackID.tsx:87
+#: src/routes/tracks.$trackID.tsx:85
 msgid "Edit \"{0}\""
 msgstr "Modifier \"{0}\""
 
-#: src/routes/tracks.$trackID.tsx:113
+#: src/routes/tracks.$trackID.tsx:111
 msgid "Album Artist"
 msgstr "Artiste de l'album"
 
-#: src/routes/tracks.$trackID.tsx:133
+#: src/routes/tracks.$trackID.tsx:135
 msgid "Sort as"
 msgstr "Trier comme"
 
-#: src/routes/tracks.$trackID.tsx:134
+#: src/routes/tracks.$trackID.tsx:136
 msgid "Used to sort the album artist. Leave empty to derive it automatically."
 msgstr "Utilisé pour trier l'artiste de l'album. Laissez vide pour le déduire automatiquement."
 
-#: src/routes/tracks.$trackID.tsx:135
+#: src/routes/tracks.$trackID.tsx:137
 msgid "Derived from Album Artist"
 msgstr "Déduit de l'artiste de l'album"
 
-#: src/routes/tracks.$trackID.tsx:150
+#: src/routes/tracks.$trackID.tsx:151
 msgid "Track Artists"
 msgstr "Artistes de la piste"
 
-#: src/routes/tracks.$trackID.tsx:151
+#: src/routes/tracks.$trackID.tsx:152
 msgid "You can add multiple artists with commas"
 msgstr "Vous pouvez ajouter plusieurs artistes avec des virgules"
 
-#: src/routes/tracks.$trackID.tsx:166
+#: src/routes/tracks.$trackID.tsx:167
 msgid "You can add multiple genres with commas"
 msgstr "Vous pouvez ajouter plusieurs genres avec des virgules"
 
-#: src/routes/tracks.$trackID.tsx:180
+#: src/routes/tracks.$trackID.tsx:181
 msgid "Year"
 msgstr "Année"
 
-#: src/routes/tracks.$trackID.tsx:194
+#: src/routes/tracks.$trackID.tsx:195
 msgid "Track Nº"
 msgstr "Nº de piste"
 
-#: src/routes/tracks.$trackID.tsx:208
-#: src/routes/tracks.$trackID.tsx:240
+#: src/routes/tracks.$trackID.tsx:209
+#: src/routes/tracks.$trackID.tsx:241
 msgid "Of"
 msgstr "Sur"
 
-#: src/routes/tracks.$trackID.tsx:226
+#: src/routes/tracks.$trackID.tsx:227
 msgid "Disk Nº"
 msgstr "Nº de disque"
 
-#: src/routes/tracks.$trackID.tsx:257
+#: src/routes/tracks.$trackID.tsx:258
 msgid "Compilation"
 msgstr "Compilation"
 
-#: src/routes/tracks.$trackID.tsx:258
+#: src/routes/tracks.$trackID.tsx:259
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr "Groupe cette piste avec les autres pistes de la même compilation, indépendamment des noms d'artistes."
 
-#: src/routes/tracks.$trackID.tsx:275
+#: src/routes/tracks.$trackID.tsx:276
 msgid "Path"
 msgstr "Chemin du fichier"
 
-#: src/routes/tracks.$trackID.tsx:286
+#: src/routes/tracks.$trackID.tsx:287
 msgid "Save"
 msgstr "Enregistrer"
 
-#: src/routes/tracks.$trackID.tsx:291
+#: src/routes/tracks.$trackID.tsx:292
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "Cliquer sur \"enregistrer\" mettra uniquement à jour les données de la bibliothèque, mais ne les enregistrera pas dans le fichier d'origine."
