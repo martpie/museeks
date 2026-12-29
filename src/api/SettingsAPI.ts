@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { getVersion } from '@tauri-apps/api/app';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
 import { info } from '@tauri-apps/plugin-log';
 import * as semver from 'semver';
 
@@ -92,10 +92,26 @@ const setTheme = async (themeID: string): Promise<void> => {
     }
   }
 
-  const theme = (await getCurrentWindow().theme()) ?? 'light';
+  const theme =
+    themeID === '__system'
+      ? ((await getCurrentWindow().theme()) ?? 'light')
+      : themeID;
 
   applyThemeToUI(theme);
 };
+
+async function handleSystemThemeChange(theme: Theme): Promise<void> {
+  const configuredTheme = await ConfigBridge.get('theme');
+
+  if (configuredTheme === 'light' || configuredTheme === 'dark') {
+    if (theme !== configuredTheme) {
+      await getCurrentWindow().setTheme(configuredTheme);
+    }
+    return;
+  }
+
+  applyThemeToUI(theme);
+}
 
 /**
  * Apply theme colors to  the BrowserWindow
@@ -224,6 +240,7 @@ const SettingsAPI = {
   init,
   setLanguage,
   setTheme,
+  handleSystemThemeChange,
   applyThemeToUI,
   setUIMainColor,
   applyUIMainColorToUI,
