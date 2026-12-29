@@ -34,6 +34,12 @@ async function scan(
       refresh,
     );
 
+    if (refresh) {
+      useLibraryStore.setState((state) => ({
+        coverCacheVersion: state.coverCacheVersion + 1,
+      }));
+    }
+
     if (scanResult.track_count > 0) {
       const message = refresh
         ? t`${scanResult.track_count} track(s) were refreshed.`
@@ -129,6 +135,9 @@ async function reset(): Promise<void> {
   player.stop();
   try {
     await DatabaseBridge.reset();
+    useLibraryStore.setState((state) => ({
+      coverCacheVersion: state.coverCacheVersion + 1,
+    }));
     await ConfigBridge.set('library_folders', []);
     toastManager.add({ title: t`Library was reset`, type: 'success' });
   } catch (err) {

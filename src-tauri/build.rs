@@ -17,7 +17,7 @@ fn main() {
             )
             .plugin(
                 "cover",
-                tauri_build::InlinedPlugin::new().commands(&["get_cover"]),
+                tauri_build::InlinedPlugin::new().commands(&["get_cover_path"]),
             )
             .plugin(
                 "database",

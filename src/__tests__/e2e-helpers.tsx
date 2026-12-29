@@ -67,7 +67,7 @@ export function beforeEachSetup() {
     const { default: player } = await import('../lib/player');
     player.stop();
     const { default: useLibraryStore } = await import('../lib/store');
-    useLibraryStore.setState({ search: '' });
+    useLibraryStore.setState({ search: '', coverCacheVersion: 0 });
     const { default: queryClient } = await import('../lib/query-client');
     queryClient.clear();
 

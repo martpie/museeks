@@ -25,7 +25,7 @@
       "csp": {
         "default-src": "'self' asset: http://asset.localhost",
         "connect-src": "'self' asset: http://asset.localhost blob: ipc: http://ipc.localhost https://api.github.com",
-        "img-src": "'self' asset: http://asset.localhost data:",
+        "img-src": "'self' asset: http://asset.localhost cover: http://cover.localhost data:",
         "media-src": "'self' asset: http://asset.localhost blob: data:",
         "child-src": "'self'; object-src 'self'",
         "font-src": "'self' data:",

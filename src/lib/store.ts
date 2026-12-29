@@ -10,6 +10,7 @@ type LibraryState = {
     total: number;
   };
   tracksStatus: TrackListStatusInfo | null;
+  coverCacheVersion: number;
 };
 
 const useLibraryStore = create<LibraryState>()(() => ({
@@ -20,6 +21,7 @@ const useLibraryStore = create<LibraryState>()(() => ({
     total: 0,
   },
   tracksStatus: null,
+  coverCacheVersion: 0,
 }));
 
 export default useLibraryStore;

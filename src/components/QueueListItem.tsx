@@ -52,7 +52,7 @@ export default function QueueListItem(props: Props) {
       {...listeners}
     >
       <div {...stylex.props(styles.queueItemCover)}>
-        <Cover track={track} iconSize={12} />
+        <Cover track={track} size="sm" iconSize={12} />
       </div>
       <div {...stylex.props(styles.queueItemInfo)}>
         <div {...stylex.props(styles.queueItemInfoTitle)}>{track.title}</div>

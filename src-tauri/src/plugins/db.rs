@@ -14,6 +14,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::{Mutex, MutexGuard};
 use ts_rs::TS;
 
+use crate::libs::cover::CoverCache;
 use crate::libs::database::{DB, SUPPORTED_PLAYLISTS_EXTENSIONS, SUPPORTED_TRACKS_EXTENSIONS};
 use crate::libs::error::{AnyResult, MuseeksError, handle_fatal_error};
 use crate::libs::events::IPCEvent;
@@ -190,6 +191,9 @@ async fn scan_library<R: Runtime>(
         db.update_tracks(tracks).await?;
         if refreshed_count > 0 || db.get_all_track_paths().await?.is_empty() {
             db.set_scan_version(CURRENT_SCAN_VERSION).await?;
+        }
+        if let Some(cover_cache) = window.app_handle().try_state::<CoverCache>() {
+            cover_cache.clear_index();
         }
     } else {
         db.insert_tracks(tracks).await?;
@@ -433,7 +437,10 @@ async fn delete_playlist(db_state: State<'_, DBState>, id: String) -> AnyResult<
 }
 
 #[tauri::command]
-async fn reset(db_state: State<'_, DBState>) -> AnyResult<()> {
+async fn reset<R: Runtime>(
+    app_handle: tauri::AppHandle<R>,
+    db_state: State<'_, DBState>,
+) -> AnyResult<()> {
     info!("Resetting DB...");
 
     let mut db = db_state.get_lock().await;
@@ -446,6 +453,10 @@ async fn reset(db_state: State<'_, DBState>) -> AnyResult<()> {
         .await?;
     sqlx::query("VACUUM;").execute(&mut db.connection).await?;
     db.set_scan_version(CURRENT_SCAN_VERSION).await?;
+
+    if let Some(cover_cache) = app_handle.try_state::<CoverCache>() {
+        cover_cache.clear_all();
+    }
 
     Ok(())
 }

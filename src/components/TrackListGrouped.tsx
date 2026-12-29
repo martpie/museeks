@@ -119,7 +119,7 @@ function TrackListGroup(props: TrackListGroupProps) {
     >
       <aside {...stylex.props(styles.aside)}>
         {/** Instead of the first one, maybe get the first track within the album to hold a cover? */}
-        <Cover track={tracks[0]} iconSize={36} />
+        <Cover track={tracks[0]} size="md" iconSize={36} />
         <h3 {...stylex.props(styles.label)}>{label}</h3>
         <div {...stylex.props(styles.metadata)}>
           <div>

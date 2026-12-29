@@ -33,7 +33,7 @@
     "config:allow-get-storage-dir",
     "config:allow-set-config",
     "config:allow-get-config",
-    "cover:allow-get-cover",
+    "cover:allow-get-cover-path",
     "database:allow-scan-library",
     "database:allow-get-all-tracks",
     "database:allow-get-tracks",
