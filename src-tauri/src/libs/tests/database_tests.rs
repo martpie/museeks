@@ -723,3 +723,346 @@ async fn test_scan_library_handles_uppercase_symlinks_refresh_and_m3u_edge_cases
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[tokio::test]
+async fn test_reset_get_track_empty_get_tracks_and_id_path_lists() {
+    let mut db = get_test_db().await;
+    db.insert_tracks(vec![sample_track_1(), sample_track_2()])
+        .await
+        .unwrap();
+    db.create_playlist("Saved".to_string(), vec!["1".to_string()], None)
+        .await
+        .unwrap();
+
+    assert_eq!(db.get_track("1").await.unwrap(), Some(sample_track_1()));
+    assert_eq!(db.get_track("does-not-exist").await.unwrap(), None);
+    assert!(db.get_tracks(&[]).await.unwrap().is_empty());
+
+    let mut ids = db.get_all_track_ids().await.unwrap();
+    ids.sort();
+    assert_eq!(ids, vec!["1".to_string(), "2".to_string()]);
+
+    let mut paths = db.get_all_track_paths().await.unwrap();
+    paths.sort();
+    assert_eq!(
+        paths,
+        vec![sample_track_1().path, sample_track_2().path]
+    );
+
+    db.reset().await.unwrap();
+    assert!(db.get_all_tracks().await.unwrap().is_empty());
+    assert!(db.get_all_playlists().await.unwrap().is_empty());
+    assert_eq!(
+        db.get_scan_status().await.unwrap().version,
+        CURRENT_SCAN_VERSION
+    );
+}
+
+#[tokio::test]
+async fn test_artist_tracks_grouping_sorting_genres_and_compilations() {
+    let mut db = get_test_db().await;
+
+    let make = |id: &str,
+                album: &str,
+                year: Option<u16>,
+                disk_no: Option<u32>,
+                track_no: Option<u32>,
+                duration: u32,
+                genres: Vec<&str>,
+                is_compilation: bool| Track {
+        id: id.to_string(),
+        path: format!("/music/{id}.mp3"),
+        title: format!("Title {id}"),
+        album: album.to_string(),
+        album_artist: "Daft Punk".to_string(),
+        album_artist_sort: "Daft Punk".to_string(),
+        artists: vec!["Daft Punk".to_string()],
+        genres: genres.into_iter().map(String::from).collect(),
+        year,
+        duration,
+        track_no,
+        track_of: None,
+        disk_no,
+        disk_of: None,
+        is_compilation,
+    };
+
+    assert!(!db.has_compilations().await.unwrap());
+    assert!(db.get_compilation_albums().await.unwrap().is_empty());
+
+    db.insert_tracks(vec![
+        make(
+            "d2-t1",
+            "Discovery",
+            Some(2001),
+            Some(2),
+            Some(1),
+            200,
+            vec!["House", "Electronic"],
+            false,
+        ),
+        make(
+            "d1-t2",
+            "Discovery",
+            Some(2001),
+            Some(1),
+            Some(2),
+            150,
+            vec!["Electronic"],
+            false,
+        ),
+        make(
+            "d1-t1",
+            "Discovery",
+            Some(2001),
+            Some(1),
+            Some(1),
+            100,
+            vec!["French House"],
+            false,
+        ),
+        make(
+            "hw-1",
+            "Homework",
+            Some(1997),
+            Some(1),
+            Some(1),
+            180,
+            vec!["House"],
+            false,
+        ),
+        make(
+            "noyear-1",
+            "Unreleased",
+            None,
+            Some(1),
+            Some(1),
+            90,
+            vec![],
+            false,
+        ),
+        make(
+            "comp-2",
+            "OST Mix",
+            Some(2010),
+            Some(1),
+            Some(2),
+            140,
+            vec!["Soundtrack"],
+            true,
+        ),
+        make(
+            "comp-1",
+            "OST Mix",
+            Some(2010),
+            Some(1),
+            Some(1),
+            110,
+            vec!["Soundtrack", "Electronic"],
+            true,
+        ),
+    ])
+    .await
+    .unwrap();
+
+    let albums = db
+        .get_artist_tracks("Daft Punk".to_string())
+        .await
+        .unwrap();
+    let album_names: Vec<&str> = albums.iter().map(|g| g.label.as_str()).collect();
+    assert_eq!(album_names, vec!["Homework", "Discovery", "Unreleased"]);
+
+    let discovery = &albums[1];
+    let discovery_ids: Vec<&str> = discovery.tracks.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(discovery_ids, vec!["d1-t1", "d1-t2", "d2-t1"]);
+    assert_eq!(discovery.duration, 450);
+    let mut genres = discovery.genres.clone();
+    genres.sort();
+    assert_eq!(genres, vec!["Electronic", "French House", "House"]);
+
+    assert!(db.has_compilations().await.unwrap());
+    let compilations = db.get_compilation_albums().await.unwrap();
+    assert_eq!(compilations.len(), 1);
+    assert_eq!(compilations[0].label, "OST Mix");
+    assert_eq!(compilations[0].duration, 250);
+    assert_eq!(
+        compilations[0]
+            .tracks
+            .iter()
+            .map(|t| t.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["comp-1", "comp-2"]
+    );
+}
+
+#[tokio::test]
+async fn test_playlists_accent_sorting_duplicate_ids_and_large_remove_batch() {
+    let mut db = get_test_db().await;
+
+    let tracks: Vec<Track> = (0..550)
+        .map(|i| Track {
+            id: format!("t-{i}"),
+            path: format!("/music/t-{i}.mp3"),
+            title: format!("T {i}"),
+            album: "Album".to_string(),
+            album_artist: "Artist".to_string(),
+            album_artist_sort: "Artist".to_string(),
+            artists: vec!["Artist".to_string()],
+            genres: vec![],
+            year: None,
+            duration: 60,
+            track_no: Some(i),
+            track_of: None,
+            disk_no: Some(1),
+            disk_of: None,
+            is_compilation: false,
+        })
+        .collect();
+    db.insert_tracks(tracks).await.unwrap();
+
+    assert!(db.get_playlist(&"missing".to_string()).await.unwrap().is_none());
+
+    db.create_playlist("99 Hits".to_string(), vec![], None)
+        .await
+        .unwrap();
+    db.create_playlist("Elton".to_string(), vec![], None)
+        .await
+        .unwrap();
+    db.create_playlist("Édith".to_string(), vec![], None)
+        .await
+        .unwrap();
+    let dup_playlist = db
+        .create_playlist(
+            "Alpha".to_string(),
+            vec![
+                "t-0".to_string(),
+                "t-1".to_string(),
+                "t-0".to_string(),
+                "t-549".to_string(),
+            ],
+            None,
+        )
+        .await
+        .unwrap();
+
+    let ordered = db.get_all_playlists().await.unwrap();
+    let names: Vec<&str> = ordered.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, vec!["Alpha", "Édith", "Elton", "99 Hits"]);
+    assert_eq!(ordered[1].grouping_label, "E");
+    assert_eq!(ordered[3].grouping_label, "#");
+
+    let to_remove: Vec<String> = (0..520).map(|i| format!("t-{i}")).collect();
+    db.remove_tracks(&to_remove).await.unwrap();
+
+    assert_eq!(db.get_all_tracks().await.unwrap().len(), 30);
+    let pruned = db.get_playlist(&dup_playlist.id).await.unwrap().unwrap();
+    assert_eq!(pruned.tracks, vec!["t-549".to_string()]);
+}
+
+#[tokio::test]
+async fn test_scan_library_progress_corrupt_hidden_refresh_and_m3u_roundtrip() {
+    use super::database::write_m3u_playlist;
+    use lofty::config::WriteOptions;
+    use lofty::tag::{ItemKey, Tag, TagExt, TagType};
+    use uuid::Uuid;
+
+    fn write_mp3(path: &std::path::Path, title: &str) {
+        let mut frame = vec![0u8; 417];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = 0x90;
+        frame[3] = 0x00;
+        let mut data = Vec::with_capacity(frame.len() * 2);
+        data.extend_from_slice(&frame);
+        data.extend_from_slice(&frame);
+        std::fs::write(path, &data).unwrap();
+
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.insert_text(ItemKey::TrackTitle, title.to_string());
+        tag.insert_text(ItemKey::TrackArtist, "Tester".to_string());
+        tag.save_to_path(path, WriteOptions::default()).unwrap();
+    }
+
+    let root = std::env::temp_dir().join(format!("museeks_scan_roundtrip_{}", Uuid::new_v4()));
+    let hidden_dir = root.join(".hidden");
+    std::fs::create_dir_all(&hidden_dir).unwrap();
+
+    let song1 = root.join("one.mp3");
+    let song2 = root.join("two.mp3");
+    let corrupt = root.join("corrupt.mp3");
+    let hidden_song = hidden_dir.join("secret.mp3");
+
+    write_mp3(&song1, "File Title One");
+    write_mp3(&song2, "File Title Two");
+    std::fs::write(&corrupt, b"invalid audio").unwrap();
+    write_mp3(&hidden_song, "Hidden Song");
+
+    let m3u_with_urls = root.join("stream_mix.m3u");
+    std::fs::write(
+        &m3u_with_urls,
+        "#EXTM3U\nhttps://example.com/stream.mp3\none.mp3\n",
+    )
+    .unwrap();
+
+    let mut db = get_test_db().await;
+    db.set_scan_version(0).await.unwrap();
+
+    let progress_events = std::sync::Mutex::new(Vec::new());
+    let initial = db
+        .scan_library(&[root.clone()], false, |p| {
+            progress_events.lock().unwrap().push(p);
+        })
+        .await
+        .unwrap();
+
+    let progress_events = progress_events.into_inner().unwrap();
+    assert_eq!(initial.track_count, 2);
+    assert_eq!(initial.track_failures, 1);
+    assert_eq!(initial.playlist_count, 1);
+    assert!(!progress_events.is_empty());
+    assert_eq!(progress_events.last().unwrap().current, 3);
+    assert_eq!(progress_events.last().unwrap().total, 3);
+    assert_eq!(db.get_scan_status().await.unwrap().version, 0);
+
+    let mut all_tracks = db.get_all_tracks().await.unwrap();
+    all_tracks.sort_by(|a, b| a.title.cmp(&b.title));
+    assert_eq!(all_tracks.len(), 2);
+
+    let exported_m3u = root.join("exported.m3u");
+    write_m3u_playlist(&exported_m3u, &all_tracks).unwrap();
+
+    let mut edited = all_tracks[0].clone();
+    edited.title = "DB Only Edit".to_string();
+    db.update_track(edited).await.unwrap();
+
+    let second = db
+        .scan_library(&[root.clone()], false, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(second.track_count, 0);
+    assert_eq!(second.playlist_count, 1);
+
+    let playlists = db.get_all_playlists().await.unwrap();
+    assert_eq!(playlists.len(), 2);
+    let exported = playlists.iter().find(|p| p.name == "exported").unwrap();
+    assert_eq!(exported.tracks.len(), 2);
+
+    let after_incremental = db.get_track(&all_tracks[0].id).await.unwrap().unwrap();
+    assert_eq!(after_incremental.title, "DB Only Edit");
+
+    let refreshed = db
+        .scan_library(&[root.clone()], true, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(refreshed.track_count, 2);
+    assert_eq!(refreshed.playlist_count, 0);
+    assert_eq!(
+        db.get_scan_status().await.unwrap().version,
+        CURRENT_SCAN_VERSION
+    );
+
+    let after_refresh = db.get_track(&all_tracks[0].id).await.unwrap().unwrap();
+    assert_eq!(after_refresh.title, "File Title One");
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1,6 +1,17 @@
-import { describe, expect, test } from 'vite-plus/test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test';
 
-import { listKeyboardSelect, resolveActiveItemID } from '../utils-list';
+import {
+  listKeyboardSelect,
+  listMouseSelect,
+  resolveActiveItemID,
+} from '../utils-list';
 
 const ITEMS = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
 
@@ -125,5 +136,122 @@ describe('listKeyboardSelect', () => {
     );
     expect(result).toBe(selection);
     expect(idx).toBeNull();
+  });
+});
+
+function makeMouseEvent(
+  options: {
+    button?: number;
+    shiftKey?: boolean;
+    metaKey?: boolean;
+    ctrlKey?: boolean;
+    altKey?: boolean;
+  } = {},
+): React.MouseEvent {
+  return {
+    button: options.button ?? 0,
+    shiftKey: options.shiftKey ?? false,
+    metaKey: options.metaKey ?? false,
+    ctrlKey: options.ctrlKey ?? false,
+    altKey: options.altKey ?? false,
+  } as React.MouseEvent;
+}
+
+describe('listMouseSelect', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', { __MUSEEKS_PLATFORM: 'linux' });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('selects a single item on standard left click', () => {
+    expect([
+      ...listMouseSelect(ITEMS, new Set(['a', 'b']), 'c', makeMouseEvent()),
+    ]).toStrictEqual(['c']);
+  });
+
+  test('toggles items on Ctrl/Cmd click across Linux and macOS', () => {
+    const added = listMouseSelect(
+      ITEMS,
+      new Set(['a']),
+      'c',
+      makeMouseEvent({ ctrlKey: true }),
+    );
+    expect([...added]).toStrictEqual(['a', 'c']);
+
+    const removed = listMouseSelect(
+      ITEMS,
+      added,
+      'a',
+      makeMouseEvent({ ctrlKey: true }),
+    );
+    expect([...removed]).toStrictEqual(['c']);
+
+    vi.stubGlobal('window', { __MUSEEKS_PLATFORM: 'macos' });
+    const macAdded = listMouseSelect(
+      ITEMS,
+      new Set(['a']),
+      'd',
+      makeMouseEvent({ metaKey: true }),
+    );
+    expect([...macAdded]).toStrictEqual(['a', 'd']);
+  });
+
+  test('selects forward and backward ranges on Shift click and single item when empty', () => {
+    expect([
+      ...listMouseSelect(
+        ITEMS,
+        new Set(),
+        'b',
+        makeMouseEvent({ shiftKey: true }),
+      ),
+    ]).toStrictEqual(['b']);
+
+    expect([
+      ...listMouseSelect(
+        ITEMS,
+        new Set(['b']),
+        'd',
+        makeMouseEvent({ shiftKey: true }),
+      ),
+    ]).toStrictEqual(['b', 'c', 'd']);
+
+    expect(
+      [
+        ...listMouseSelect(
+          ITEMS,
+          new Set(['c']),
+          'a',
+          makeMouseEvent({ shiftKey: true }),
+        ),
+      ].sort(),
+    ).toStrictEqual(['a', 'b', 'c']);
+  });
+
+  test('right click selects unselected item but preserves existing multi-selection, and non-primary modifier click is a no-op', () => {
+    expect([
+      ...listMouseSelect(
+        ITEMS,
+        new Set(['a', 'b']),
+        'c',
+        makeMouseEvent({ button: 2 }),
+      ),
+    ]).toStrictEqual(['c']);
+
+    const existing = new Set(['a', 'b']);
+    expect(
+      listMouseSelect(ITEMS, existing, 'b', makeMouseEvent({ button: 2 })),
+    ).toBe(existing);
+
+    expect(
+      listMouseSelect(ITEMS, existing, 'c', makeMouseEvent({ metaKey: true })),
+    ).toBe(existing);
+
+    vi.stubGlobal('window', { __MUSEEKS_PLATFORM: 'macos' });
+    expect(
+      listMouseSelect(ITEMS, existing, 'c', makeMouseEvent({ ctrlKey: true })),
+    ).toBe(existing);
   });
 });

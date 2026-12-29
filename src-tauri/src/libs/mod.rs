@@ -21,3 +21,7 @@ mod database_tests;
 #[cfg(test)]
 #[path = "./tests/track_test.rs"]
 mod track_test;
+
+#[cfg(test)]
+#[path = "./tests/config_tests.rs"]
+mod config_tests;
