@@ -181,78 +181,78 @@ msgstr ""
 msgid "Rename"
 msgstr "Renombrar"
 
-#: src/components/TrackList.tsx:261
+#: src/components/TrackList.tsx:271
 msgid "Create new playlist..."
 msgstr "Crear nueva lista..."
 
-#: src/components/TrackList.tsx:264
+#: src/components/TrackList.tsx:274
 #: src/routes/playlists.tsx:63
 msgid "New playlist"
 msgstr "Nueva lista"
 
-#: src/components/TrackList.tsx:277
+#: src/components/TrackList.tsx:287
 msgid "No playlists"
 msgstr "Sin listas de reproducción"
 
 #. placeholder {0}: selectedTracks.size
 #. placeholder {1}: playlist.name
-#: src/components/TrackList.tsx:291
+#: src/components/TrackList.tsx:301
 msgid "{0} track(s) were added to \"{1}\""
 msgstr "{0} pista(s) añadida(s) a \"{1}\""
 
-#: src/components/TrackList.tsx:309
+#: src/components/TrackList.tsx:319
 msgid "{selectedCount, plural, one {# track selected} other {# tracks selected}}"
 msgstr "{selectedCount, plural, one {# pista seleccionada} other {# pistas seleccionadas}}"
 
-#: src/components/TrackList.tsx:321
+#: src/components/TrackList.tsx:331
 msgid "Add to queue"
 msgstr "Añadir a la cola"
 
-#: src/components/TrackList.tsx:329
+#: src/components/TrackList.tsx:339
 msgid "Play next"
 msgstr "Reproducir siguiente"
 
-#: src/components/TrackList.tsx:341
+#: src/components/TrackList.tsx:351
 msgid "Add to playlist"
 msgstr "Añadir a lista de reproducción"
 
-#: src/components/TrackList.tsx:351
+#: src/components/TrackList.tsx:361
 msgid "Search for \"{item}\""
 msgstr "Buscar \"{item}\""
 
-#: src/components/TrackList.tsx:364
+#: src/components/TrackList.tsx:374
 msgid "Copy \"{item}\""
 msgstr "Copiar \"{item}\""
 
-#: src/components/TrackList.tsx:387
+#: src/components/TrackList.tsx:397
 msgid "Edit track"
 msgstr "Editar pista"
 
-#: src/components/TrackList.tsx:397
+#: src/components/TrackList.tsx:407
 msgid "Show in file manager"
 msgstr "Mostrar en el explorador de archivos"
 
-#: src/components/TrackList.tsx:403
+#: src/components/TrackList.tsx:413
 msgid "Remove from library"
 msgstr "Eliminar de la biblioteca"
 
 #. placeholder {0}: selectedTracks.size
-#: src/components/TrackList.tsx:406
+#: src/components/TrackList.tsx:416
 msgid "Are you sure you want to remove {0} track(s) from your library?"
 msgstr "¿Estás seguro de que quieres eliminar {0} pista(s) de tu biblioteca?"
 
-#: src/components/TrackList.tsx:408
+#: src/components/TrackList.tsx:418
 msgid "Remove tracks"
 msgstr "Eliminar pistas"
 
-#: src/components/TrackList.tsx:410
+#: src/components/TrackList.tsx:420
 #: src/routes/settings.library.tsx:100
 #: src/routes/settings.library.tsx:145
 #: src/routes/tracks.$trackID.tsx:257
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/components/TrackList.tsx:411
+#: src/components/TrackList.tsx:421
 #: src/routes/settings.library.tsx:64
 msgid "Remove"
 msgstr "Eliminar"

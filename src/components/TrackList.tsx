@@ -29,7 +29,11 @@ import {
 import toastManager from '../lib/toast-manager';
 import { logAndNotifyError } from '../lib/utils';
 import { isKeyWithoutModifiers } from '../lib/utils-events';
-import { listKeyboardSelect, listMouseSelect } from '../lib/utils-list';
+import {
+  listKeyboardSelect,
+  listMouseSelect,
+  resolveActiveItemID,
+} from '../lib/utils-list';
 import type { QueueOrigin, TrackListVirtualizer } from '../types/museeks';
 import TrackListDefault from './TrackListDefault';
 import TrackListGrouped from './TrackListGrouped';
@@ -96,10 +100,11 @@ export default function TrackList(props: Props) {
   const [selectedTracks, setSelectedTracks] = useState<Set<string>>(new Set());
   const [activeTrackID, setActiveTrackID] = useState<string | null>(null);
 
-  const resolvedActiveTrackID =
-    activeTrackID != null && selectedTracks.has(activeTrackID)
-      ? activeTrackID
-      : (selectedTracks.values().next().value ?? null);
+  const resolvedActiveTrackID = resolveActiveItemID(
+    tracks,
+    selectedTracks,
+    activeTrackID,
+  );
 
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -164,9 +169,13 @@ export default function TrackList(props: Props) {
    */
   const onKeyEvent = useCallback(
     (event: KeyboardEvent) => {
-      // Only handle list navigation when focus is inside the listbox (not header sort buttons)
+      // Only handle list navigation when focus is on the listbox itself, not header
+      // controls or nested interactive elements (e.g. PlayingIndicator button)
       const target = event.target as HTMLElement;
-      if (target.closest('[role="listbox"]') === null) {
+      if (
+        target.closest('[role="listbox"]') === null ||
+        target.closest('button, a, input, select, textarea') !== null
+      ) {
         return;
       }
 
@@ -183,6 +192,7 @@ export default function TrackList(props: Props) {
         tracks,
         selectedTracks,
         event,
+        resolvedActiveTrackID,
       );
 
       setSelectedTracks(newSelection);

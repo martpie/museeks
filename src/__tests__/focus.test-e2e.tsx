@@ -318,3 +318,78 @@ test('SideNav is a single tab stop with inset focus ring and arrow-key navigatio
   await userEvent.tab();
   expect(document.activeElement).toBe(getTrackList().element());
 });
+
+test('TrackList keyboard navigation respects active track, search filtering, and nested buttons', async () => {
+  await setupScannedLibrary();
+
+  const listbox = getTrackList();
+  const listboxEl = listbox.element();
+  const firstTrack = getTrackAt(0);
+  const secondTrack = getTrackAt(1);
+  const thirdTrack = getTrackAt(2);
+
+  // 1. End -> Shift+Home -> ArrowDown moves from active item (first) to second item
+  await firstTrack.click();
+  await userEvent.keyboard('[End]');
+  await expect.element(thirdTrack).toHaveAttribute('aria-selected', 'true');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    thirdTrack.element().id,
+  );
+
+  await userEvent.keyboard('{Shift>}[Home]{/Shift}');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    firstTrack.element().id,
+  );
+
+  await userEvent.keyboard('[ArrowDown]');
+  await expect.element(secondTrack).toHaveAttribute('aria-selected', 'true');
+  await expect.element(firstTrack).toHaveAttribute('aria-selected', 'false');
+  await expect.element(thirdTrack).toHaveAttribute('aria-selected', 'false');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    secondTrack.element().id,
+  );
+
+  // 2. Multi-select all tracks (active = firstTrack), then filter out the active track via search
+  await userEvent.keyboard('[End]');
+  await userEvent.keyboard('{Shift>}[Home]{/Shift}');
+  const filteredTrackTitle = secondTrack
+    .element()
+    .textContent?.includes('Majestic')
+    ? 'Majestic'
+    : 'Romantic';
+
+  const searchInput = page.getByRole('textbox', { name: 'Search library' });
+  await searchInput.fill(filteredTrackTitle);
+
+  const visibleTrack = getTrackAt(0);
+  await expect.element(visibleTrack).toBeVisible();
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    visibleTrack.element().id,
+  );
+
+  // Focusing the listbox and pressing Enter starts playing the fallback visible selected track
+  listboxEl.focus();
+  await userEvent.keyboard('[Enter]');
+  await expect
+    .element(page.getByRole('banner'))
+    .toMatchTextContent(filteredTrackTitle);
+
+  // 3. Clicking PlayingIndicator button and pressing Enter toggles play/pause instead of restarting
+  const { default: player } = await import('../lib/player');
+  const startSpy = vi.spyOn(player, 'start');
+  const playPauseSpy = vi.spyOn(player, 'playPause');
+
+  const playingIndicatorButton = listbox.getByRole('button');
+  await expect.element(playingIndicatorButton).toBeVisible();
+  await playingIndicatorButton.click();
+  expect(document.activeElement).toBe(playingIndicatorButton.element());
+  playPauseSpy.mockClear();
+  startSpy.mockClear();
+
+  await userEvent.keyboard('[Enter]');
+  expect(playPauseSpy).toHaveBeenCalledTimes(1);
+  expect(startSpy).not.toHaveBeenCalled();
+
+  startSpy.mockRestore();
+  playPauseSpy.mockRestore();
+});
