@@ -183,9 +183,12 @@ function ViewTrackDetails() {
             type="number"
             min="0"
             step="1"
-            value={Number(formData.year)}
+            value={formData.year ?? ''}
             onChange={(e) => {
-              setFormData({ ...formData, year: Number(e.currentTarget.value) });
+              setFormData({
+                ...formData,
+                year: parseNullableNumber(e.currentTarget.value),
+              });
             }}
           />
         </Setting.Section>

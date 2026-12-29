@@ -20,7 +20,9 @@ function IPCPlayerEvents() {
         'PlaybackStart' satisfies IPCEvent,
         async ({ payload }: { payload: Track[] }) => {
           if (payload.length > 0) {
-            await player.start(payload, payload[0].id, { type: 'library' });
+            await player.start(payload, payload[0].id, {
+              type: 'file_associations',
+            });
           }
         },
       ),

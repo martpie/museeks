@@ -172,3 +172,73 @@ fn get_track_from_file_reads_album_artist_sort_and_artist_sort_tags() {
     assert_eq!(track_artist_sort.album_artist, "Andrew Bird");
     assert_eq!(track_artist_sort.album_artist_sort, "Bird, Andrew");
 }
+
+fn write_untagged_mp3(path: &PathBuf) {
+    let mut frame = vec![0u8; 417];
+    frame[0] = 0xFF;
+    frame[1] = 0xFB;
+    frame[2] = 0x90;
+    frame[3] = 0x00;
+    let mut data = Vec::with_capacity(frame.len() * 2);
+    data.extend_from_slice(&frame);
+    data.extend_from_slice(&frame);
+    std::fs::write(path, &data).unwrap();
+}
+
+#[test]
+fn get_track_from_file_handles_untagged_audio_with_fallbacks() {
+    let file_name = format!("museeks_untagged_{}.mp3", Uuid::new_v4());
+    let path = std::env::temp_dir().join(&file_name);
+    write_untagged_mp3(&path);
+
+    let track = get_track_from_file(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+
+    assert_eq!(track.title, file_name);
+    assert_eq!(track.album, "Unknown");
+    assert_eq!(track.album_artist, "Unknown Artist");
+    assert_eq!(track.album_artist_sort, "Unknown Artist");
+    assert_eq!(track.artists, vec!["Unknown Artist".to_string()]);
+    assert!(track.genres.is_empty());
+    assert_eq!(track.year, None);
+    assert!(!track.is_compilation);
+}
+
+#[test]
+fn is_file_valid_matches_extensions_case_insensitively() {
+    use crate::libs::database::{SUPPORTED_PLAYLISTS_EXTENSIONS, SUPPORTED_TRACKS_EXTENSIONS};
+    use crate::libs::utils::is_file_valid;
+    use std::path::Path;
+
+    assert!(is_file_valid(Path::new("/music/song.MP3"), &SUPPORTED_TRACKS_EXTENSIONS));
+    assert!(is_file_valid(Path::new("/music/song.Flac"), &SUPPORTED_TRACKS_EXTENSIONS));
+    assert!(is_file_valid(Path::new("/music/mix.M3U"), &SUPPORTED_PLAYLISTS_EXTENSIONS));
+    assert!(!is_file_valid(Path::new("/music/notes.TXT"), &SUPPORTED_TRACKS_EXTENSIONS));
+    assert!(!is_file_valid(Path::new("/music/no_extension"), &SUPPORTED_TRACKS_EXTENSIONS));
+}
+
+#[test]
+fn file_associations_parses_file_uris_with_spaces() {
+    use crate::plugins::file_associations::get_tracks_from_args;
+
+    let temp_dir = std::env::temp_dir().join(format!("museeks_uri_test_{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&temp_dir).unwrap();
+    let song_path = temp_dir.join("My Cool Song.mp3");
+    write_untagged_mp3(&song_path);
+
+    let file_uri = tauri::Url::from_file_path(&song_path).unwrap().to_string();
+    assert!(file_uri.starts_with("file://"));
+    assert!(file_uri.contains("%20"));
+
+    let tracks = get_tracks_from_args(vec![
+        "museeks".to_string(),
+        "--some-flag".to_string(),
+        file_uri,
+    ])
+    .unwrap();
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].title, "My Cool Song.mp3");
+}

@@ -190,14 +190,36 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
         .and_then(|p| p.options(ParseOptions::new().read_cover_art(false)).read())
     {
         Ok(tagged_file) => {
-            let tag = tagged_file.primary_tag().ok_or_else(|| {
-                warn!("No tags found for file {:?}", path);
-                MuseeksError::ID3NoTags(path.clone())
-            })?;
+            let id = get_track_id_for_path(path)?;
+            let duration =
+                u32::try_from(tagged_file.properties().duration().as_secs()).unwrap_or(0);
+            let fallback_title = || {
+                path.file_name()
+                    .and_then(|f| f.to_str())
+                    .unwrap_or("Unknown")
+                    .to_string()
+            };
 
-            // Lots of tags are missing eaither TrackArtist or AlbumArtist, so instead
-            // of being correct, we'll swap them if needed.
-            // IMPROVE ME: Is there a more idiomatic way of doing the following?
+            let Some(tag) = tagged_file.primary_tag() else {
+                return Ok(Track {
+                    id,
+                    path: path.to_string_lossy().into_owned(),
+                    title: fallback_title(),
+                    album: "Unknown".to_string(),
+                    album_artist: "Unknown Artist".to_string(),
+                    album_artist_sort: "Unknown Artist".to_string(),
+                    artists: vec!["Unknown Artist".into()],
+                    genres: vec![],
+                    year: None,
+                    duration,
+                    track_no: None,
+                    track_of: None,
+                    disk_no: None,
+                    disk_of: None,
+                    is_compilation: false,
+                });
+            };
+
             let mut artists: Vec<String> = tag
                 .get_strings(ItemKey::TrackArtist)
                 .map(ToString::to_string)
@@ -223,22 +245,15 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
                 &artists,
             );
 
-            let id = get_track_id_for_path(path)?;
-
             let is_compilation = tag
                 .get_string(ItemKey::FlagCompilation)
-                .map_or(false, |v| v == "1" || v.eq_ignore_ascii_case("true"));
+                .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
 
             let title = tag
                 .get_string(ItemKey::TrackTitle)
                 .filter(|s| !s.trim().is_empty())
                 .map(ToString::to_string)
-                .unwrap_or_else(|| {
-                    path.file_name()
-                        .and_then(|f| f.to_str())
-                        .unwrap_or("Unknown")
-                        .to_string()
-                });
+                .unwrap_or_else(fallback_title);
 
             let album = tag
                 .get_string(ItemKey::AlbumTitle)
@@ -260,7 +275,7 @@ pub fn get_track_from_file(path: &PathBuf) -> AnyResult<Track> {
                     .filter(|s| !s.is_empty())
                     .collect(),
                 year: tag.date().map(|d| d.year),
-                duration: u32::try_from(tagged_file.properties().duration().as_secs()).unwrap_or(0),
+                duration,
                 track_no: tag.track(),
                 track_of: tag.track_total(),
                 disk_no: tag.disk(),

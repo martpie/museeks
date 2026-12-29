@@ -65,49 +65,31 @@ pub fn get_tracks_from_args(args: Vec<String>) -> Option<Vec<Track>> {
 
     let mut paths = vec![];
 
-    // NOTICE: `args` may include URL protocol (`your-app-protocol://`)
-    // or arguments (`--`) if your app supports them.
-    // files may also be passed as `file://path/to/file`
     for maybe_file in stripped_from_executable {
-        // skip flags like -f or --flag
         if maybe_file.starts_with("-") {
             continue;
         }
 
-        // handle `file://` path urls and other C:\... paths
-        if let Ok(_) = tauri::Url::parse(&maybe_file) {
-            // We cannot use `Url::to_file_path` here, because it will fail on
-            // Windows as it does not provide UNC
-            // https://github.com/servo/rust-url/issues/450
-
-            let path = match PathBuf::from(&maybe_file).canonicalize() {
+        let candidate_path = match tauri::Url::parse(&maybe_file) {
+            Ok(url) if url.scheme() == "file" => match url.to_file_path() {
                 Ok(path) => path,
-                Err(err) => {
-                    println!(
-                        "[file_associations] Failed to canonicalize path {:?}: {:?}",
-                        maybe_file, err
-                    );
-                    continue;
-                }
-            };
+                Err(_) => PathBuf::from(&maybe_file),
+            },
+            _ => PathBuf::from(&maybe_file),
+        };
 
-            paths.push(path);
-        }
-        // Handle classic /path/to/file, like on Linux
-        else {
-            let path = match PathBuf::from(&maybe_file).canonicalize() {
-                Ok(path) => path,
-                Err(err) => {
-                    println!(
-                        "[file_associations] Invalid argument {:?}: {:?}",
-                        maybe_file, err
-                    );
-                    continue;
-                }
-            };
+        let path = match candidate_path.canonicalize() {
+            Ok(path) => path,
+            Err(err) => {
+                println!(
+                    "[file_associations] Invalid argument {:?}: {:?}",
+                    maybe_file, err
+                );
+                continue;
+            }
+        };
 
-            paths.push(path);
-        }
+        paths.push(path);
     }
 
     println!("[file_associations] Found those valid paths: {:?}", &paths);

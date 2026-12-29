@@ -1,26 +1,21 @@
-use log::{info, warn};
-use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use serde::{Deserialize, Serialize};
+use log::{error, info};
 use sqlx::sqlite::{SqliteAutoVacuum, SqliteConnectOptions, SqliteJournalMode};
 use sqlx::{Connection, SqliteConnection};
-use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::Emitter;
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Manager, Runtime, State};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::{Mutex, MutexGuard};
-use ts_rs::TS;
 
-use crate::libs::database::{DB, SUPPORTED_PLAYLISTS_EXTENSIONS, SUPPORTED_TRACKS_EXTENSIONS};
+use crate::libs::database::{
+    DB, SUPPORTED_PLAYLISTS_EXTENSIONS, ScanResult, write_m3u_playlist,
+};
 use crate::libs::error::{AnyResult, MuseeksError, handle_fatal_error};
 use crate::libs::events::IPCEvent;
-use crate::libs::migrations::{CURRENT_SCAN_VERSION, ScanStatus, run_migrations};
+use crate::libs::migrations::{ScanStatus, run_migrations};
 use crate::libs::playlist::Playlist;
-use crate::libs::track::{Artist, Track, TrackGroup, get_track_from_file, get_track_id_for_path};
-use crate::libs::utils::{TimeLogger, scan_dirs};
+use crate::libs::track::{Artist, Track, TrackGroup};
 
 use super::config::get_storage_dir;
 
@@ -63,34 +58,6 @@ async fn setup() -> AnyResult<DB> {
     Ok(DB { connection })
 }
 
-/**
- * Scan progress
- */
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "../../src/generated/typings.ts")]
-pub struct ScanProgress {
-    current: usize,
-    total: usize,
-}
-
-#[derive(Default, Debug, Clone, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "../../src/generated/typings.ts")]
-pub struct ScanResult {
-    track_count: usize,
-    track_failures: usize,
-    playlist_count: usize,
-    playlist_failures: usize,
-}
-
-/** ----------------------------------------------------------------------------
- * Commands
- * -------------------------------------------------------------------------- */
-
-/**
- * Scan the selected folders, extract all ID3 tags from it, and update the DB
- * accordingly.
- * TODO: move that to libs/database
- */
 #[tauri::command]
 async fn scan_library<R: Runtime>(
     window: tauri::Window<R>,
@@ -99,188 +66,12 @@ async fn scan_library<R: Runtime>(
     refresh: bool,
 ) -> AnyResult<ScanResult> {
     let mut db = db_state.get_lock().await;
-
     let webview_window = window.get_webview_window("main").unwrap();
 
-    info!("Importing paths to library:");
-    for path in &import_paths {
-        info!("  - {:?}", path)
-    }
-
-    let mut scan_result = ScanResult::default();
-
-    // Scan all directories for valid files to be scanned and imported
-    let mut track_paths = scan_dirs(&import_paths, &SUPPORTED_TRACKS_EXTENSIONS);
-    let scanned_paths_count = track_paths.len();
-
-    // Remove files that are already in the DB (speedup scan + prevent duplicate errors)
-    if !refresh {
-        let existing_paths = db
-            .get_all_track_paths()
-            .await?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect::<HashSet<_>>();
-
-        info!(
-            "Skipping {} files that are already in the library",
-            existing_paths.len()
-        );
-        track_paths.retain(|path| !existing_paths.contains(path));
-    }
-
-    info!("Found {} files to import", track_paths.len());
-    info!(
-        "{} tracks already imported (they will be skipped)",
-        scanned_paths_count - track_paths.len()
-    );
-
-    // Setup progress tracking for the UI
-    let progress = Arc::new(AtomicUsize::new(1));
-    let total = track_paths.len();
-
-    webview_window
-        .emit(
-            IPCEvent::LibraryScanProgress.as_ref(),
-            ScanProgress { current: 0, total },
-        )
-        .unwrap();
-
-    // Let's get all tracks ID3
-    info!("Importing ID3 tags from {} files", total);
-    let scan_logger = TimeLogger::new("Scanned all id3 tags".into());
-
-    let tracks = track_paths
-        .par_iter()
-        .map(|path| -> AnyResult<Track> {
-            let p_current = progress.fetch_add(1, Ordering::SeqCst);
-
-            if p_current % 200 == 0 || p_current == total {
-                info!("Processing tracks {:?}/{:?}", p_current, total);
-                webview_window
-                    .emit(
-                        IPCEvent::LibraryScanProgress.as_ref(),
-                        ScanProgress {
-                            current: p_current,
-                            total,
-                        },
-                    )
-                    .unwrap();
-            }
-
-            get_track_from_file(path)
-        })
-        .filter_map(Result::ok)
-        .collect::<Vec<Track>>();
-
-    let track_failures = track_paths.len() - tracks.len();
-    scan_result.track_count = tracks.len();
-    scan_result.track_failures = track_failures;
-    info!("{} tracks successfully scanned", tracks.len());
-    info!("{} tracks failed to be scanned", track_failures);
-
-    scan_logger.complete();
-
-    // Insert all tracks in the DB, we'are kind of assuming it cannot fail
-    // (regarding scan progress information), but it technically could.
-    let db_insert_logger: TimeLogger = TimeLogger::new("Inserted tracks".into());
-
-    if refresh {
-        let refreshed_count = tracks.len();
-        db.update_tracks(tracks).await?;
-        if refreshed_count > 0 || db.get_all_track_paths().await?.is_empty() {
-            db.set_scan_version(CURRENT_SCAN_VERSION).await?;
-        }
-    } else {
-        db.insert_tracks(tracks).await?;
-    }
-
-    db_insert_logger.complete();
-
-    // Now that all tracks are inserted, let's scan for playlists, and import them
-    let mut playlist_paths = scan_dirs(&import_paths, &SUPPORTED_PLAYLISTS_EXTENSIONS);
-
-    // Ignore playlists that are already in the DB (speedup scan + prevent duplicate errors)
-    let existing_playlists_paths = db
-        .get_all_playlists()
-        .await?
-        .iter()
-        .filter_map(move |playlist| playlist.import_path.to_owned())
-        .map(PathBuf::from)
-        .collect::<HashSet<_>>();
-
-    playlist_paths.retain(|path| !existing_playlists_paths.contains(path));
-
-    info!("Found {} playlist(s) to import", playlist_paths.len());
-
-    // Start scanning the content of the playlists and adding them to the DB
-    for playlist_path in playlist_paths {
-        let res = {
-            let mut reader = m3u::Reader::open(&playlist_path).unwrap();
-            let playlist_dir_path = playlist_path.parent().unwrap();
-
-            let track_paths: Vec<PathBuf> = reader
-                .entries()
-                .filter_map(|entry| {
-                    let Ok(entry) = entry else {
-                        return None;
-                    };
-
-                    match entry {
-                        m3u::Entry::Path(path) => Some(playlist_dir_path.join(path)),
-                        _ => None, // We don't support (yet?) URLs in playlists
-                    }
-                })
-                .collect();
-
-            // Ok, this is sketchy. To avoid having to create a TrackByPath DB View,
-            // let's guess the ID of the track with UUID::v3
-            let track_ids = track_paths
-                .iter()
-                .flat_map(get_track_id_for_path)
-                .collect::<Vec<String>>();
-
-            let playlist_name = playlist_path
-                .file_stem()
-                .unwrap()
-                .to_str()
-                .unwrap_or("unknown playlist")
-                .to_owned();
-
-            let tracks = db.get_tracks(&track_ids).await?;
-
-            if tracks.len() != track_ids.len() {
-                warn!(
-                    "Playlist track mismatch ({} from playlist, {} from library)",
-                    track_paths.len(),
-                    tracks.len()
-                );
-            }
-
-            info!(
-                r#"Creating playlist "{}" ({} tracks)"#,
-                &playlist_name,
-                &track_ids.len()
-            );
-
-            db.create_playlist(playlist_name, track_ids, Some(playlist_path))
-                .await?;
-            Ok::<(), MuseeksError>(())
-        };
-
-        match res {
-            Ok(_) => {
-                scan_result.playlist_count += 1;
-            }
-            Err(err) => {
-                warn!("Failed to import playlist: {}", err);
-                scan_result.playlist_failures += 1;
-            }
-        }
-    }
-
-    // All good :]
-    Ok(scan_result)
+    db.scan_library(&import_paths, refresh, |progress| {
+        let _ = webview_window.emit(IPCEvent::LibraryScanProgress.as_ref(), progress);
+    })
+    .await
 }
 
 #[tauri::command]
@@ -401,26 +192,12 @@ async fn export_playlist<R: Runtime>(
         .add_filter("playlist", &SUPPORTED_PLAYLISTS_EXTENSIONS)
         .save_file(move |maybe_playlist_path| {
             let playlist_path = match maybe_playlist_path {
-                // We don't support FilePath::Url
                 Some(FilePath::Path(path)) => path,
                 _ => return,
             };
 
-            let playlist_dir_path = playlist_path.parent().unwrap();
-
-            let playlist = tracks
-                .iter()
-                .map(|track| {
-                    let relative_path =
-                        pathdiff::diff_paths(&track.path, playlist_dir_path).unwrap();
-                    m3u::path_entry(relative_path)
-                })
-                .collect::<Vec<m3u::Entry>>();
-
-            let mut file = std::fs::File::create(playlist_path).unwrap();
-            let mut writer = m3u::Writer::new(&mut file);
-            for entry in &playlist {
-                writer.write_entry(entry).unwrap();
+            if let Err(err) = write_m3u_playlist(&playlist_path, &tracks) {
+                error!("Failed to export playlist to {:?}: {}", playlist_path, err);
             }
         });
 
@@ -436,18 +213,7 @@ async fn delete_playlist(db_state: State<'_, DBState>, id: String) -> AnyResult<
 async fn reset(db_state: State<'_, DBState>) -> AnyResult<()> {
     info!("Resetting DB...");
 
-    let mut db = db_state.get_lock().await;
-
-    sqlx::query("DELETE FROM tracks;")
-        .execute(&mut db.connection)
-        .await?;
-    sqlx::query("DELETE FROM playlists;")
-        .execute(&mut db.connection)
-        .await?;
-    sqlx::query("VACUUM;").execute(&mut db.connection).await?;
-    db.set_scan_version(CURRENT_SCAN_VERSION).await?;
-
-    Ok(())
+    db_state.get_lock().await.reset().await
 }
 
 #[tauri::command]

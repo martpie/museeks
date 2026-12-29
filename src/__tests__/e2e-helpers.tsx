@@ -7,12 +7,32 @@ import { MOCK_CONFIG } from '../lib/__mocks__/bridge-config.ts';
 import { messages } from '../translations/en.po';
 
 type Whatever = () => void | Promise<void>;
+type TauriEventCallback = (event: { event: string; payload: unknown }) => void;
+
+const tauriEventCallbacks = new Map<number, TauriEventCallback>();
+const tauriEventListeners = new Map<string, Set<number>>();
+let nextTauriCallbackId = 1;
+
+export function emitTauriEvent(event: string, payload?: unknown) {
+  const listenerIds = tauriEventListeners.get(event);
+  if (!listenerIds) {
+    return;
+  }
+
+  for (const id of listenerIds) {
+    tauriEventCallbacks.get(id)?.({ event, payload });
+  }
+}
 
 /**
  * E2E test setup, stubbing globals, bridges, setting up i18n and rendering the app
  */
 export function beforeEachSetup() {
   beforeEach(async () => {
+    tauriEventCallbacks.clear();
+    tauriEventListeners.clear();
+    nextTauriCallbackId = 1;
+
     // Stub Museeks Globals
     vi.stubGlobal('__MUSEEKS_INITIAL_CONFIG', MOCK_CONFIG);
     vi.stubGlobal('__MUSEEKS_INITIAL_QUEUE', []);
@@ -28,16 +48,45 @@ export function beforeEachSetup() {
       },
       callbacks: new Map(),
       // mocks
-      invoke: vi.fn<Whatever>(),
+      invoke: vi.fn<(cmd: string, args?: Record<string, unknown>) => unknown>(
+        (cmd, args) => {
+          if (cmd === 'plugin:event|listen' && args) {
+            const eventName = args.event as string;
+            const handlerId = args.handler as number;
+            const listeners = tauriEventListeners.get(eventName) ?? new Set();
+            listeners.add(handlerId);
+            tauriEventListeners.set(eventName, listeners);
+            return handlerId;
+          }
+          return undefined;
+        },
+      ),
       convertFileSrc: (path: string) => path,
       ipc: vi.fn<Whatever>(),
       postMessage: vi.fn<Whatever>(),
       runCallback: vi.fn<Whatever>(),
-      transformCallback: vi.fn<Whatever>(),
-      unregisterCallback: vi.fn<Whatever>(),
+      transformCallback: vi.fn<(callback?: TauriEventCallback) => number>(
+        (callback) => {
+          const id = nextTauriCallbackId++;
+          if (callback) {
+            tauriEventCallbacks.set(id, callback);
+          }
+          return id;
+        },
+      ),
+      unregisterCallback: vi.fn<(id: number) => void>((id) => {
+        tauriEventCallbacks.delete(id);
+        for (const listeners of tauriEventListeners.values()) {
+          listeners.delete(id);
+        }
+      }),
     });
     vi.stubGlobal('__TAURI_EVENT_PLUGIN_INTERNALS__', {
-      unregisterListener: vi.fn<Whatever>(),
+      unregisterListener: vi.fn<(event: string, id: number) => void>(
+        (event, id) => {
+          tauriEventListeners.get(event)?.delete(id);
+        },
+      ),
     });
     vi.stubGlobal('__TAURI_OS_PLUGIN_INTERNALS__', {
       // TODO: replace that with Linux values
@@ -63,9 +112,18 @@ export function beforeEachSetup() {
     const { default: DatabaseBridge } = await import('../lib/bridge-database');
     await DatabaseBridge.reset();
     const { default: ConfigBridge } = await import('../lib/bridge-config');
-    await ConfigBridge.set('dismissed_scan_version', 0);
+    await ConfigBridge.multiSet(MOCK_CONFIG);
     const { default: player } = await import('../lib/player');
     player.stop();
+    while (player.getRepeat() !== 'None') {
+      await player.toggleRepeat();
+    }
+    if (player.getShuffle()) {
+      await player.toggleShuffle();
+    }
+    await player.unmute();
+    player.setVolume(1);
+    await player.setPlaybackRate(1);
     const { default: useLibraryStore } = await import('../lib/store');
     useLibraryStore.setState({ search: '' });
     const { default: queryClient } = await import('../lib/query-client');

@@ -455,3 +455,217 @@ async fn test_playlists_db() {
         vec!["Playlist b".to_string()]
     );
 }
+
+#[tokio::test]
+async fn test_remove_tracks_handles_empty_list_and_prunes_playlists() {
+    let mut db = get_test_db().await;
+    db.insert_tracks(vec![sample_track_1(), sample_track_2(), sample_track_3()])
+        .await
+        .unwrap();
+
+    db.remove_tracks(&[]).await.unwrap();
+    assert_eq!(db.get_all_tracks().await.unwrap().len(), 3);
+
+    let playlist = db
+        .create_playlist(
+            "Mixed".to_string(),
+            vec!["1".to_string(), "2".to_string(), "3".to_string()],
+            None,
+        )
+        .await
+        .unwrap();
+
+    db.remove_tracks(&["2".to_string()]).await.unwrap();
+
+    let updated = db.get_playlist(&playlist.id).await.unwrap().unwrap();
+    assert_eq!(updated.tracks, vec!["1".to_string(), "3".to_string()]);
+}
+
+#[tokio::test]
+async fn test_get_tracks_handles_large_id_lists_and_preserves_order() {
+    let mut db = get_test_db().await;
+
+    let tracks: Vec<Track> = (0..600)
+        .map(|i| Track {
+            id: format!("id-{i}"),
+            path: format!("/music/track-{i}.mp3"),
+            title: format!("Track {i}"),
+            album: "Big Album".to_string(),
+            album_artist: "Artist".to_string(),
+            album_artist_sort: "Artist".to_string(),
+            artists: vec!["Artist".to_string()],
+            genres: vec![],
+            year: Some(2025),
+            duration: 120,
+            track_no: Some(i),
+            track_of: Some(600),
+            disk_no: Some(1),
+            disk_of: Some(1),
+            is_compilation: false,
+        })
+        .collect();
+
+    db.insert_tracks(tracks).await.unwrap();
+
+    let mut requested: Vec<String> = (0..600).rev().map(|i| format!("id-{i}")).collect();
+    requested.push("id-599".to_string());
+    requested.push("missing-id".to_string());
+
+    let fetched = db.get_tracks(&requested).await.unwrap();
+    assert_eq!(fetched.len(), 600);
+    assert_eq!(fetched[0].id, "id-599");
+    assert_eq!(fetched[599].id, "id-0");
+}
+
+#[tokio::test]
+async fn test_playlist_mutations_populate_grouping_label() {
+    let mut db = get_test_db().await;
+    db.insert_tracks(vec![sample_track_1()]).await.unwrap();
+
+    let playlist = db
+        .create_playlist("Alpha".to_string(), vec![], None)
+        .await
+        .unwrap();
+    assert_eq!(playlist.grouping_label, "A");
+
+    let renamed = db
+        .rename_playlist(&playlist.id, "Édith".to_string())
+        .await
+        .unwrap();
+    assert_eq!(renamed.grouping_label, "E");
+
+    let renamed_symbol = db
+        .rename_playlist(&playlist.id, "99 Hits".to_string())
+        .await
+        .unwrap();
+    assert_eq!(renamed_symbol.grouping_label, "#");
+
+    let with_tracks = db
+        .set_playlist_tracks(&playlist.id, vec![sample_track_1().id])
+        .await
+        .unwrap();
+    assert_eq!(with_tracks.grouping_label, "#");
+    assert_eq!(with_tracks.tracks, vec![sample_track_1().id]);
+}
+
+#[tokio::test]
+async fn test_scan_library_handles_uppercase_symlinks_refresh_and_m3u_edge_cases() {
+    use lofty::config::WriteOptions;
+    use lofty::tag::{ItemKey, Tag, TagExt, TagType};
+    use uuid::Uuid;
+
+    fn write_mp3(path: &std::path::Path, title: Option<&str>) {
+        let mut frame = vec![0u8; 417];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = 0x90;
+        frame[3] = 0x00;
+        let mut data = Vec::with_capacity(frame.len() * 2);
+        data.extend_from_slice(&frame);
+        data.extend_from_slice(&frame);
+        std::fs::write(path, &data).unwrap();
+
+        if let Some(title) = title {
+            let mut tag = Tag::new(TagType::Id3v2);
+            tag.insert_text(ItemKey::TrackTitle, title.to_string());
+            tag.insert_text(ItemKey::TrackArtist, "Test Artist".to_string());
+            tag.save_to_path(path, WriteOptions::default()).unwrap();
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("museeks_scan_test_{}", Uuid::new_v4()));
+    let lib_dir = root.join("library");
+    let outside_dir = root.join("outside");
+    std::fs::create_dir_all(&lib_dir).unwrap();
+    std::fs::create_dir_all(&outside_dir).unwrap();
+
+    let upper_mp3 = lib_dir.join("SONG.MP3");
+    write_mp3(&upper_mp3, Some("Original Title"));
+
+    let outside_mp3 = outside_dir.join("external.mp3");
+    write_mp3(&outside_mp3, Some("External Song"));
+
+    #[cfg(unix)]
+    {
+        let symlink_path = lib_dir.join("song_link.mp3");
+        std::os::unix::fs::symlink(&upper_mp3, &symlink_path).unwrap();
+    }
+
+    let m3u_path = lib_dir.join("MIX.M3U");
+    std::fs::write(
+        &m3u_path,
+        format!(
+            "SONG.MP3\n{}\nmissing.mp3\n",
+            outside_mp3.to_string_lossy()
+        ),
+    )
+    .unwrap();
+
+    let dir_named_m3u = lib_dir.join("folder.m3u");
+    std::fs::create_dir_all(&dir_named_m3u).unwrap();
+
+    #[cfg(unix)]
+    let unreadable_m3u = {
+        use std::os::unix::fs::PermissionsExt;
+        let p = lib_dir.join("unreadable.m3u");
+        std::fs::write(&p, "SONG.MP3\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
+        p
+    };
+
+    let mut db = get_test_db().await;
+    let first_scan = db
+        .scan_library(&[lib_dir.clone()], false, |_| {})
+        .await
+        .unwrap();
+
+    assert_eq!(first_scan.track_count, 1);
+    assert_eq!(first_scan.track_failures, 0);
+    assert_eq!(first_scan.playlist_count, 1);
+    #[cfg(unix)]
+    assert_eq!(first_scan.playlist_failures, 1);
+
+    let playlists = db.get_all_playlists().await.unwrap();
+    assert_eq!(playlists.len(), 1);
+    assert_eq!(playlists[0].name, "MIX");
+    assert_eq!(playlists[0].tracks.len(), 1);
+
+    #[cfg(unix)]
+    {
+        let second_symlink = lib_dir.join("song_link_2.mp3");
+        std::os::unix::fs::symlink(&upper_mp3, &second_symlink).unwrap();
+        let incremental = db
+            .scan_library(&[lib_dir.clone()], false, |_| {})
+            .await
+            .unwrap();
+        assert_eq!(incremental.track_count, 0);
+    }
+
+    write_mp3(&upper_mp3, Some("Updated Title"));
+    let newly_added = lib_dir.join("new_track.mp3");
+    write_mp3(&newly_added, Some("Brand New"));
+
+    let refresh_scan = db
+        .scan_library(&[lib_dir.clone()], true, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(refresh_scan.track_count, 2);
+
+    let mut titles: Vec<String> = db
+        .get_all_tracks()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.title)
+        .collect();
+    titles.sort();
+    assert_eq!(titles, vec!["Brand New", "Updated Title"]);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&unreadable_m3u, std::fs::Permissions::from_mode(0o644));
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}

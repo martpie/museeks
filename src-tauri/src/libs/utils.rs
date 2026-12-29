@@ -47,8 +47,13 @@ fn is_dir_visible(entry: &walkdir::DirEntry) -> bool {
  * Take an entry and filter out non-allowed extensions
  */
 pub fn is_file_valid(path: &Path, allowed_extensions: &[&str]) -> bool {
-    let extension = path.extension().and_then(OsStr::to_str).unwrap_or("");
-    allowed_extensions.contains(&extension)
+    let Some(extension) = path.extension().and_then(OsStr::to_str) else {
+        return false;
+    };
+
+    allowed_extensions
+        .iter()
+        .any(|allowed| extension.eq_ignore_ascii_case(allowed))
 }
 
 /**
@@ -70,6 +75,7 @@ pub fn scan_dir(path: &PathBuf, allowed_extensions: &[&str]) -> Vec<PathBuf> {
         .into_iter()
         .filter_entry(is_dir_visible)
         .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.into_path())
         .filter(|path| is_file_valid(path, allowed_extensions))
         .collect()

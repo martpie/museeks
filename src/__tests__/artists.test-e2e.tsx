@@ -219,3 +219,44 @@ test('Track edit form updates album_artist_sort and resets it when album_artist 
     vi.restoreAllMocks();
   }
 });
+
+test('Track edit form preserves null Year as empty input and saves null when cleared', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const tracks = await DatabaseBridge.getAllTracks();
+  const trackWithNullYear = { ...tracks[1], year: null };
+  const populatedTrack = tracks[2];
+  const getTracksSpy = vi
+    .spyOn(DatabaseBridge, 'getTracks')
+    .mockImplementation(async (ids) => {
+      if (ids[0] === trackWithNullYear.id) {
+        return [trackWithNullYear];
+      }
+      return tracks.filter((t) => ids.includes(t.id));
+    });
+  const updateSpy = vi.spyOn(DatabaseBridge, 'updateTrack');
+
+  try {
+    window.location.hash = `#/tracks/${trackWithNullYear.id}`;
+    const yearInput = page.getByLabelText('Year');
+    await expect.element(yearInput).toHaveValue(null);
+
+    await yearInput.fill('1999');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => updateSpy.mock.calls.length).toBe(1);
+    expect(updateSpy.mock.calls[0][0].year).toBe(1999);
+
+    window.location.hash = `#/tracks/${populatedTrack.id}`;
+    const populatedYearInput = page.getByLabelText('Year');
+    await expect.element(populatedYearInput).toHaveValue(2025);
+    await populatedYearInput.clear();
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(() => updateSpy.mock.calls.length).toBe(2);
+    expect(updateSpy.mock.calls[1][0].year).toBeNull();
+  } finally {
+    getTracksSpy.mockRestore();
+    vi.restoreAllMocks();
+  }
+});
