@@ -18,12 +18,13 @@ function search(value: string): void {
 }
 
 /**
- * Scan the library for new tracks
+ * Scan the library for new tracks.
+ * Returns true if the scan completed without throwing.
  */
 async function scan(
   // Force a refresh of the ID3 tags stored in the DB
   refresh = false,
-): Promise<void> {
+): Promise<boolean> {
   try {
     useLibraryStore.setState({ refreshing: true });
 
@@ -48,8 +49,11 @@ async function scan(
         timeout: 5000,
       });
     }
+
+    return true;
   } catch (err) {
     logAndNotifyError(err);
+    return false;
   } finally {
     useLibraryStore.setState({
       refreshing: false,
@@ -60,7 +64,7 @@ async function scan(
 
 /**
  * Ask the user to confirm before refreshing all track tags from disk.
- * Returns true if the refresh ran.
+ * Returns true if the refresh ran and succeeded.
  */
 async function confirmAndRefresh(): Promise<boolean> {
   const confirmed = await ask(
@@ -74,8 +78,7 @@ async function confirmAndRefresh(): Promise<boolean> {
   );
 
   if (confirmed) {
-    await scan(true);
-    return true;
+    return scan(true);
   }
 
   return false;

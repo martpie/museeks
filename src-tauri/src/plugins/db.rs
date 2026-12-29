@@ -186,8 +186,11 @@ async fn scan_library<R: Runtime>(
     let db_insert_logger: TimeLogger = TimeLogger::new("Inserted tracks".into());
 
     if refresh {
+        let refreshed_count = tracks.len();
         db.update_tracks(tracks).await?;
-        db.set_scan_version(CURRENT_SCAN_VERSION).await?;
+        if refreshed_count > 0 || db.get_all_track_paths().await?.is_empty() {
+            db.set_scan_version(CURRENT_SCAN_VERSION).await?;
+        }
     } else {
         db.insert_tracks(tracks).await?;
     }

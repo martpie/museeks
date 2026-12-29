@@ -29,7 +29,7 @@ export default function useInvalidate() {
 }
 
 type AnyArgs = any[];
-type Callback = (...args: AnyArgs) => Promise<void>;
+type Callback = (...args: AnyArgs) => Promise<unknown>;
 
 /**
  * Helper hook to easily-wrap async mutations to reload routes data once its

@@ -53,16 +53,17 @@ export function stripAccents(str: string): string {
 }
 
 const ACCENTS =
-  'ÀÁÂÃÄÅĄĀàáâãäåąāÒÓÔÕÕÖØòóôõöøÈÉÊËĘĒèéêëðęēÇĆČçćčÐÌÍÎÏĪìíîïīÙÚÛÜŪùúûüūÑŅñņŠŚšśŸÿýŽŹŻžźżŁĻłļŃŅńņàáãảạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệđùúủũụưừứửữựòóỏõọôồốổỗộơờớởỡợìíỉĩịäëïîüûñçýỳỹỵỷğışĞİŞĢģĶķ';
+  'ÀÁÂÃÄÅĄĀĂàáâãäåąāÒÓÔÕÕÖØƠòóôõöøÈÉÊËĘĒèéêëðęēÇĆČçćčÐĐÌÍÎÏĪìíîïīÙÚÛÜŪƯùúûüūÑŅñņŠŚšśŸÝÿýŽŹŻžźżŁĻłļŃŅńņàáãảạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệđùúủũụưừứửữựòóỏõọôồốổỗộơờớởỡợìíỉĩịäëïîüûñçýỳỹỵỷğışĞİŞĢģĶķ';
 
 const ACCENT_REPLACEMENTS =
-  'AAAAAAAAaaaaaaaaOOOOOOOooooooEEEEEEeeeeeeeCCCcccDIIIIIiiiiiUUUUUuuuuuNNnnSSssYyyZZZzzzLLllNNnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisGISGgKk';
+  'AAAAAAAAAaaaaaaaaOOOOOOOOooooooEEEEEEeeeedeeCCCcccDDIIIIIiiiiiUUUUUUuuuuuNNnnSSssYYyyZZZzzzLLllNNnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisGISGgKk';
 
-const ACCENT_MAP = new Map();
+const ACCENT_MAP = new Map<string, string>();
 
 for (let i = 0; i < ACCENTS.length; i++) {
   ACCENT_MAP.set(ACCENTS[i], ACCENT_REPLACEMENTS[i]);
 }
+ACCENT_MAP.set('ß', 'ss');
 
 /**
  * Given multiple paths as string, remove duplicates or child paths in case on parent exist in the array

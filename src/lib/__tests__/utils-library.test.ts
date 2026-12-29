@@ -15,8 +15,14 @@ describe('stripAccents', () => {
         'AbCdÀÁÂÃÄÅĄĀàáâãäåąāÒÓÔÕÕÖØòóôõöøÈÉÊËĘĒèéêëðęēÇĆČçćčÐÌÍÎÏĪìíîïīÙÚÛÜŪùúûüūÑŅñņŠŚšśŸÿýŽŹŻžźżŁĻłļŃŅńņàáãảạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệđùúủũụưừứửữựòóỏõọôồốổỗộơờớởỡợìíỉĩịäëïîüûñçýỳỹỵỷğışĞİŞĢģĶķ',
       ),
     ).toStrictEqual(
-      'abcdaaaaaaaaaaaaaaaaoooooooooooooeeeeeeeeeeeeeccccccdiiiiiiiiiiuuuuuuuuuunnnnssssyyyzzzzzzllllnnnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisgisggkk',
+      'abcdaaaaaaaaaaaaaaaaoooooooooooooeeeeeeeeeedeeccccccdiiiiiiiiiiuuuuuuuuuunnnnssssyyyzzzzzzllllnnnnaaaaaaaaaaaaaaaaaeeeeeeeeeeeduuuuuuuuuuuoooooooooooooooooiiiiiaeiiuuncyyyyygisgisggkk',
     );
+  });
+
+  test('matches Rust fold_ascii for eth, sharp s, and uppercase Vietnamese diacritics', () => {
+    expect(stripAccents('ðÐĐ')).toBe('ddd');
+    expect(stripAccents('Straße')).toBe('strasse');
+    expect(stripAccents('ĂĐƠƯÝ')).toBe('adouy');
   });
 });
 

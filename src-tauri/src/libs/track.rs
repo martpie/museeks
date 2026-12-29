@@ -140,16 +140,17 @@ pub(crate) fn resolve_album_artist_and_sort(
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.trim().to_string());
 
-    let has_explicit_album_artist = explicit_album_artist.is_some();
+    let fallback_track_artist = artists
+        .iter()
+        .find(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_string());
+
+    let fell_back_to_track_artist =
+        explicit_album_artist.is_none() && fallback_track_artist.is_some();
 
     // Try AlbumArtist, fallback to first artist, then to "Unknown Artist"
     let album_artist = explicit_album_artist
-        .or_else(|| {
-            artists
-                .iter()
-                .find(|s| !s.trim().is_empty())
-                .map(|s| s.trim().to_string())
-        })
+        .or(fallback_track_artist)
         .unwrap_or_else(|| "Unknown Artist".to_string());
 
     // Use ALBUMARTISTSORT when present; if ALBUMARTIST was absent and we fell back
@@ -158,12 +159,12 @@ pub(crate) fn resolve_album_artist_and_sort(
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.trim().to_string())
         .or_else(|| {
-            if has_explicit_album_artist {
-                None
-            } else {
+            if fell_back_to_track_artist {
                 track_artist_sort_tag
                     .filter(|s| !s.trim().is_empty())
                     .map(|s| s.trim().to_string())
+            } else {
+                None
             }
         })
         .unwrap_or_else(|| normalize_album_artist_sort(&album_artist));

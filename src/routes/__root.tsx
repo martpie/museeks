@@ -67,12 +67,15 @@ function ViewRoot() {
     hasCheckedScanVersion.current = true;
 
     async function checkScanStatus() {
-      const [scanStatus, dismissedScanVersion] = await Promise.all([
-        queryClient.ensureQueryData(scanStatusQuery),
-        ConfigBridge.get('dismissed_scan_version'),
-      ]);
+      const [scanStatus, dismissedScanVersion, libraryFolders] =
+        await Promise.all([
+          queryClient.ensureQueryData(scanStatusQuery),
+          ConfigBridge.get('dismissed_scan_version'),
+          ConfigBridge.get('library_folders'),
+        ]);
 
       if (
+        libraryFolders.length > 0 &&
         scanStatus.pending_changes.length > 0 &&
         dismissedScanVersion < scanStatus.current_version
       ) {

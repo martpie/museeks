@@ -114,9 +114,9 @@ fn resolve_album_artist_and_sort_scenarios() {
         ("The Kooks".to_string(), "Kooks".to_string())
     );
 
-    // Missing/empty ALBUMARTIST and artists fall back to "Unknown Artist"
+    // Missing/empty ALBUMARTIST and artists fall back to "Unknown Artist" and do NOT inherit ARTISTSORT
     assert_eq!(
-        resolve_album_artist_and_sort(Some(""), None, None, &["  ".to_string()]),
+        resolve_album_artist_and_sort(Some(""), None, Some("Orphan Sort"), &["  ".to_string()]),
         ("Unknown Artist".to_string(), "Unknown Artist".to_string())
     );
 }

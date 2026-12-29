@@ -76,11 +76,30 @@ pub async fn set_scan_version(connection: &mut SqliteConnection, version: u32) -
 pub async fn run_migrations(connection: &mut SqliteConnection) -> AnyResult<()> {
     let migrator = sqlx::migrate!("src/migrations");
 
+    let has_migrations_table: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
+    )
+    .fetch_one(&mut *connection)
+    .await?;
+
+    let migration_04_already_applied = if has_migrations_table {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM _sqlx_migrations WHERE version = 4 AND success = 1)",
+        )
+        .fetch_one(&mut *connection)
+        .await?
+    } else {
+        false
+    };
+
     // Apply migrations up through 04 (adds album_artist_sort column + album_artist index)
     migrator.run_direct(Some(4), connection, false).await?;
 
-    // Backfill album_artist_sort for pre-existing rows using the same normalization as scans
-    backfill_album_artist_sort(connection).await?;
+    // Backfill album_artist_sort once when migration 04 is first applied,
+    // avoiding a full table scan on every subsequent launch.
+    if !migration_04_already_applied {
+        backfill_album_artist_sort(connection).await?;
+    }
 
     // Apply any subsequent migrations (05+, including app_meta table)
     migrator.run_direct(None, connection, false).await?;
