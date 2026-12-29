@@ -6,6 +6,7 @@ import {
   emitTauriEvent,
   getMainNavigation,
   getTrackByName,
+  setTauriInvokeHandler,
   setupScannedLibrary,
   triggerContextMenuItem,
 } from './e2e-helpers';
@@ -466,4 +467,237 @@ test('Runtime PlaybackStart IPC event uses file_associations queue origin', asyn
   await expect
     .element(page.getByRole('button', { name: 'Scan' }))
     .toBeInTheDocument();
+});
+
+test('Global arrow keys seek +-10s, but not while focused in text inputs or volume slider', async () => {
+  await setupScannedLibrary();
+
+  const { default: player } = await import('../lib/player');
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  player.setCurrentTime(0);
+
+  await userEvent.keyboard('[ArrowRight]');
+  await expect.poll(() => player.getCurrentTime()).toBeGreaterThanOrEqual(10);
+  await expect.element(page.getByRole('banner')).toMatchTextContent('00:10');
+
+  await userEvent.keyboard('[ArrowLeft]');
+  await expect.poll(() => player.getCurrentTime()).toBeLessThan(1);
+  await expect.element(page.getByRole('banner')).toMatchTextContent('00:00');
+
+  const search = page.getByRole('textbox', { name: 'Search library' });
+  await search.click();
+  await search.fill('Blues');
+  await userEvent.keyboard('[ArrowRight]');
+  expect(player.getCurrentTime()).toBeLessThan(1);
+
+  const volumeButton = page.getByRole('button', { name: 'Volume' });
+  await volumeButton.click();
+  const volumeSlider = page.getByRole('slider', { name: 'Volume' });
+  await expect.element(volumeSlider).toBeVisible();
+  volumeSlider.element().focus();
+  await userEvent.keyboard('[ArrowLeft]');
+  expect(player.getCurrentTime()).toBeLessThan(1);
+});
+
+test('Volume slider updates volume and unmutes a muted player', async () => {
+  await setupScannedLibrary();
+
+  const { default: player } = await import('../lib/player');
+  await player.toggleMute();
+  expect(player.isMuted()).toBe(true);
+
+  const volumeButton = page.getByRole('button', { name: 'Volume' });
+  await volumeButton.click();
+  const volumeSlider = page.getByRole('slider', { name: 'Volume' });
+  await expect.element(volumeSlider).toBeVisible();
+
+  volumeSlider.element().focus();
+  await userEvent.keyboard('[ArrowLeft][ArrowLeft][ArrowLeft][ArrowLeft]');
+
+  await expect.poll(() => player.isMuted()).toBe(false);
+  expect(player.getVolume()).toBeLessThan(1);
+  expect(player.getVolume()).toBeGreaterThan(0);
+});
+
+test('Follow playing track navigates to queue origin on track end only when window is unfocused', async () => {
+  await setupScannedLibrary();
+
+  const { default: player } = await import('../lib/player');
+  let windowFocused = true;
+  setTauriInvokeHandler('plugin:window|is_focused', () => windowFocused);
+
+  await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Audio' }).click();
+  await page.getByRole('checkbox', { name: 'Follow playing track' }).click();
+
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
+  await getTrackByName(/Whiskey Blues/).dblClick();
+
+  await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
+
+  await expect.poll(() => player.getCurrentTime()).toBeGreaterThan(0);
+  player.setCurrentTime(9999);
+  await expect
+    .element(page.getByRole('banner').getByText('Majestic Blues'))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
+
+  windowFocused = false;
+  await expect.poll(() => player.getCurrentTime()).toBeGreaterThan(0);
+  player.setCurrentTime(9999);
+
+  await expect
+    .element(page.getByRole('banner').getByText('Romantic Blues'))
+    .toBeVisible();
+  await expect
+    .element(getTrackByName(/Romantic Blues/))
+    .toHaveAttribute('aria-selected', 'true');
+});
+
+test('Playback errors stop the player and surface an error toast', async () => {
+  await setupScannedLibrary();
+
+  const { default: player } = await import('../lib/player');
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .toBeVisible();
+
+  player.emit('error', {
+    code: 4,
+    MEDIA_ERR_ABORTED: 1,
+    MEDIA_ERR_NETWORK: 2,
+    MEDIA_ERR_DECODE: 3,
+    MEDIA_ERR_SRC_NOT_SUPPORTED: 4,
+    message: 'Not found',
+  } as MediaError);
+
+  await expect
+    .element(page.getByRole('button', { name: 'Play' }))
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByText(/The track file could not be found/))
+    .toBeVisible();
+});
+
+test('Queue supports Play next, Add to queue, reordering, and see more pagination (>20 items)', async () => {
+  await setupScannedLibrary();
+
+  const banner = page.getByRole('banner');
+  const { default: player } = await import('../lib/player');
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const [whiskey, majestic, romantic] = await DatabaseBridge.getTracks([
+    '0',
+    '1',
+    '2',
+  ]);
+
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  player.addNextInQueue([romantic]);
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  const queueDialog = page.getByRole('dialog');
+  const items = queueDialog.getByRole('list').getByRole('button');
+  await expect.element(items.nth(0)).toMatchTextContent('Romantic Blues');
+  await expect.element(items.nth(1)).toMatchTextContent('Majestic Blues');
+
+  player.setQueue([whiskey, majestic, romantic]);
+  await expect.element(items.nth(0)).toMatchTextContent('Majestic Blues');
+  await expect.element(items.nth(1)).toMatchTextContent('Romantic Blues');
+
+  const extraTracks = Array.from({ length: 24 }, (_, idx) => ({
+    ...majestic,
+    id: `extra-${idx}`,
+    title: `Extra Track ${idx + 1}`,
+  }));
+  player.addToQueue(extraTracks);
+
+  const seeMoreButton = queueDialog.getByRole('button', { name: 'see more' });
+  await expect.element(seeMoreButton).toBeVisible();
+  await expect
+    .element(queueDialog.getByText('Extra Track 24'))
+    .not.toBeInTheDocument();
+
+  await seeMoreButton.click();
+  await expect.element(queueDialog.getByText('Extra Track 24')).toBeVisible();
+  await expect.element(seeMoreButton).not.toBeInTheDocument();
+});
+
+test('IPC playback and navigation events control the player and routes', async () => {
+  window.__MUSEEKS_PLATFORM = 'linux';
+  await setupScannedLibrary();
+
+  const banner = page.getByRole('banner');
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  emitTauriEvent('PlaybackPause');
+  await expect
+    .element(page.getByRole('button', { name: 'Play' }))
+    .toBeInTheDocument();
+
+  emitTauriEvent('PlaybackPlay');
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+
+  emitTauriEvent('PlaybackNext');
+  await expect.element(banner.getByText('Majestic Blues')).toBeVisible();
+
+  emitTauriEvent('PlaybackPrevious');
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  emitTauriEvent('PlaybackStop');
+  await expect
+    .element(banner.getByText('Whiskey Blues'))
+    .not.toBeInTheDocument();
+
+  await userEvent.keyboard('{Control>},{/Control}');
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
+
+  await userEvent.keyboard('{Control>}p{/Control}');
+  await expect
+    .element(page.getByRole('status'))
+    .toMatchTextContent("You haven't created any playlist yet");
+
+  await userEvent.keyboard('{Control>}l{/Control}');
+  await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+});
+
+test('Playback rate bounds (0.5x-5x) update rate and reset out-of-range values to 1x', async () => {
+  await setupScannedLibrary();
+
+  const { default: player } = await import('../lib/player');
+  await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Audio' }).click();
+
+  const rateInput = page.getByLabelText('Playback rate');
+  await expect.element(rateInput).toHaveValue(1);
+
+  await rateInput.fill('2');
+  await expect.poll(() => player.getPlaybackRate()).toBe(2);
+
+  await rateInput.fill('0.5');
+  await expect.poll(() => player.getPlaybackRate()).toBe(0.5);
+
+  await rateInput.fill('5');
+  await expect.poll(() => player.getPlaybackRate()).toBe(5);
+
+  await rateInput.fill('0.2');
+  await expect.poll(() => player.getPlaybackRate()).toBe(1);
+
+  await rateInput.fill('6');
+  await expect.poll(() => player.getPlaybackRate()).toBe(1);
 });

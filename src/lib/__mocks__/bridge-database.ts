@@ -125,8 +125,15 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     return { ...track };
   }
 
-  async removeTracks(_trackIDs: Array<string>): Promise<Array<Track>> {
-    return [];
+  async removeTracks(trackIDs: Array<string>): Promise<Array<Track>> {
+    const removedSet = new Set(trackIDs);
+    const removed = tracks.filter((track) => removedSet.has(track.id));
+    tracks = tracks.filter((track) => !removedSet.has(track.id));
+    playlists = playlists.map((playlist) => ({
+      ...playlist,
+      tracks: playlist.tracks.filter((id) => !removedSet.has(id)),
+    }));
+    return removed;
   }
 
   async importTracks(
