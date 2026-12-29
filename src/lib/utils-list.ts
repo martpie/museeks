@@ -120,9 +120,10 @@ export function listMouseSelect(
 }
 
 /**
- * Resolve the active item ID within the current list:
- * returns `activeID` if it is selected and still present in `list`, otherwise
- * falls back to the first selected ID still present in `list`, or `null`.
+ * Selection persists across search filtering, so `activeID` (or earlier entries
+ * in `selection`) can disappear from `list`. Validating membership prevents a
+ * dangling `aria-activedescendant` and keeps `Enter` from passing an absent ID
+ * to `player.start`.
  */
 export function resolveActiveItemID(
   list: readonly ListItem[],
@@ -160,7 +161,9 @@ export function listKeyboardSelect(
   selection: Set<string>,
   // The keyboard event
   event: KeyboardEvent,
-  // The currently active item ID (used for unmodified arrow navigation)
+  // Unmodified arrows step from the announced active item rather than selection
+  // bounds so upward range selection (e.g. End -> Shift+Home) + ArrowDown stays
+  // near the top instead of jumping to the end of the selection
   activeID: string | null = null,
 ): [Set<string>, scrollIndex: number | null] {
   if (list.length === 0) {

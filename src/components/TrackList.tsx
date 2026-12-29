@@ -169,8 +169,10 @@ export default function TrackList(props: Props) {
    */
   const onKeyEvent = useCallback(
     (event: KeyboardEvent) => {
-      // Only handle list navigation when focus is on the listbox itself, not header
-      // controls or nested interactive elements (e.g. PlayingIndicator button)
+      // Keybinding listens on containerRef (above the sort header and listbox),
+      // and PlayingIndicator is a mouse-focusable <button tabIndex={-1}> inside
+      // rows; without this guard, Enter on it restarts playback instead of
+      // triggering the button's play/pause action
       const target = event.target as HTMLElement;
       if (
         target.closest('[role="listbox"]') === null ||

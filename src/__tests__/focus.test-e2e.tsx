@@ -319,7 +319,7 @@ test('SideNav is a single tab stop with inset focus ring and arrow-key navigatio
   expect(document.activeElement).toBe(getTrackList().element());
 });
 
-test('TrackList keyboard navigation respects active track, search filtering, and nested buttons', async () => {
+test('TrackList avoids stale active descendant, selection-bound jumps, and hijacking PlayingIndicator Enter', async () => {
   await setupScannedLibrary();
 
   const listbox = getTrackList();
@@ -328,7 +328,8 @@ test('TrackList keyboard navigation respects active track, search filtering, and
   const secondTrack = getTrackAt(1);
   const thirdTrack = getTrackAt(2);
 
-  // 1. End -> Shift+Home -> ArrowDown moves from active item (first) to second item
+  // Without activeID-based arrow navigation, ArrowDown after an upward range
+  // selection jumps to the bottom bound instead of following aria-activedescendant
   await firstTrack.click();
   await userEvent.keyboard('[End]');
   await expect.element(thirdTrack).toHaveAttribute('aria-selected', 'true');
@@ -349,7 +350,9 @@ test('TrackList keyboard navigation respects active track, search filtering, and
     secondTrack.element().id,
   );
 
-  // 2. Multi-select all tracks (active = firstTrack), then filter out the active track via search
+  // Selection survives search filtering; without membership validation,
+  // filtering out the active track leaves aria-activedescendant dangling and
+  // makes Enter a no-op because player.start rejects absent IDs
   await userEvent.keyboard('[End]');
   await userEvent.keyboard('{Shift>}[Home]{/Shift}');
   const filteredTrackTitle = secondTrack
@@ -367,14 +370,14 @@ test('TrackList keyboard navigation respects active track, search filtering, and
     visibleTrack.element().id,
   );
 
-  // Focusing the listbox and pressing Enter starts playing the fallback visible selected track
   listboxEl.focus();
   await userEvent.keyboard('[Enter]');
   await expect
     .element(page.getByRole('banner'))
     .toMatchTextContent(filteredTrackTitle);
 
-  // 3. Clicking PlayingIndicator button and pressing Enter toggles play/pause instead of restarting
+  // PlayingIndicator is mouse-focusable (tabIndex=-1) inside the listbox;
+  // TrackList must not intercept Enter on it and restart playback
   const { default: player } = await import('../lib/player');
   const startSpy = vi.spyOn(player, 'start');
   const playPauseSpy = vi.spyOn(player, 'playPause');

@@ -18,20 +18,20 @@ function makeKeyEvent(
 }
 
 describe('resolveActiveItemID', () => {
-  test('returns activeID when it is selected and present in the list', () => {
+  test('preserves activeID while it remains selected and visible', () => {
     expect(resolveActiveItemID(ITEMS, new Set(['a', 'c']), 'c')).toBe('c');
   });
 
-  test('falls back to another selected item still present when activeID is filtered out', () => {
+  test('avoids a dangling active ID when filtering removes it from the list', () => {
     const filtered = [{ id: 'b' }, { id: 'c' }];
     expect(resolveActiveItemID(filtered, new Set(['a', 'c']), 'a')).toBe('c');
   });
 
-  test('falls back to a visible selected item when activeID is not in selection', () => {
+  test('ignores a stale activeID after it is deselected', () => {
     expect(resolveActiveItemID(ITEMS, new Set(['b', 'd']), 'a')).toBe('b');
   });
 
-  test('returns null when no selected item is present in the list or list is empty', () => {
+  test('clears active ID when no selected item is visible', () => {
     expect(
       resolveActiveItemID([{ id: 'd' }], new Set(['a', 'b']), 'a'),
     ).toBeNull();
@@ -41,7 +41,7 @@ describe('resolveActiveItemID', () => {
 });
 
 describe('listKeyboardSelect', () => {
-  test('End -> Shift+Home -> ArrowDown moves from active item (first) to second item', () => {
+  test('unmodified ArrowDown follows active item instead of jumping past an upward range selection', () => {
     const [afterEnd, endIdx] = listKeyboardSelect(
       ITEMS,
       new Set(),
@@ -68,7 +68,7 @@ describe('listKeyboardSelect', () => {
     expect([...afterArrowDown]).toEqual(['b']);
   });
 
-  test('Home -> Shift+End -> ArrowUp moves from active item (last) to second-to-last item', () => {
+  test('unmodified ArrowUp follows active item instead of jumping above a downward range selection', () => {
     const [afterHome, homeIdx] = listKeyboardSelect(
       ITEMS,
       new Set(),
@@ -95,7 +95,7 @@ describe('listKeyboardSelect', () => {
     expect([...afterArrowUp]).toEqual(['c']);
   });
 
-  test('Shift+ArrowDown and Shift+ArrowUp still extend selection bounds', () => {
+  test('Shift+Arrow keeps extending from selection bounds', () => {
     const [downSel, downIdx] = listKeyboardSelect(
       ITEMS,
       new Set(['b', 'c']),
@@ -115,7 +115,7 @@ describe('listKeyboardSelect', () => {
     expect([...upSel]).toEqual(['a', 'b', 'c']);
   });
 
-  test('handles empty list safely', () => {
+  test('does not crash on an empty list', () => {
     const selection = new Set(['a']);
     const [result, idx] = listKeyboardSelect(
       [],
