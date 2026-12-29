@@ -6,13 +6,21 @@ export type Config = { language: string, theme: string, ui_accent_color: string 
 
 export type DefaultView = "Library" | "Artists" | "Playlists";
 
-export type IPCEvent = { "Unknown": string } | "PlaybackPlay" | "PlaybackPause" | "PlaybackStop" | "PlaybackPlayPause" | "PlaybackPrevious" | "PlaybackNext" | "PlaybackStart" | "LibraryScanProgress" | "GoToLibrary" | "GoToPlaylists" | "GoToSettings" | "JumpToPlayingTrack";
+export type IPCEvent = { "Unknown": string } | "PlayerStateChanged" | "PlayerTimeUpdate" | "PlayerTrackEnded" | "PlayerError" | "LibraryScanProgress" | "GoToLibrary" | "GoToPlaylists" | "GoToSettings" | "JumpToPlayingTrack";
+
+export type PlayerErrorKind = "Aborted" | "Corrupt" | "NotFound" | "UnsupportedFormat" | "Device" | "Unknown";
+
+export type PlayerErrorPayload = { kind: PlayerErrorKind, message: string, };
+
+export type PlayerStateSnapshot = { queue: Array<Track>, queue_cursor: number | null, queue_origin: QueueOrigin | null, repeat: Repeat, shuffle: boolean, volume: number, muted: boolean, playback_rate: number, is_paused: boolean, current_time: number, };
 
 /** ----------------------------------------------------------------------------
  * Playlist
  * represent a playlist, that has a name and a list of tracks
  * -------------------------------------------------------------------------- */
 export type Playlist = { id: string, name: string, grouping_label: string, tracks: Array<string>, import_path: string | null, };
+
+export type QueueOrigin = { "type": "library" } | { "type": "playlist", playlistID: string, } | { "type": "artist", artistID: string, } | { "type": "compilations" } | { "type": "file_associations" };
 
 export type Repeat = "All" | "One" | "None";
 

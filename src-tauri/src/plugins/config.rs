@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 use crate::libs::error::{AnyResult, MuseeksError};
 
-#[derive(Serialize, Deserialize, Debug, Clone, TS)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
 #[ts(export, export_to = "../../src/generated/typings.ts")]
 pub enum Repeat {
     All,
@@ -162,6 +162,41 @@ impl ConfigManager {
     pub fn set_default_view(&self, default_view: DefaultView) -> AnyResult<()> {
         let mut writer = self.data.write().map_err(config_err)?;
         writer.default_view = default_view;
+        std::mem::drop(writer);
+        self.save()
+    }
+
+    pub fn set_audio_volume(&self, volume: f32) -> AnyResult<()> {
+        let mut writer = self.data.write().map_err(config_err)?;
+        writer.audio_volume = volume;
+        std::mem::drop(writer);
+        self.save()
+    }
+
+    pub fn set_audio_muted(&self, muted: bool) -> AnyResult<()> {
+        let mut writer = self.data.write().map_err(config_err)?;
+        writer.audio_muted = muted;
+        std::mem::drop(writer);
+        self.save()
+    }
+
+    pub fn set_audio_shuffle(&self, shuffle: bool) -> AnyResult<()> {
+        let mut writer = self.data.write().map_err(config_err)?;
+        writer.audio_shuffle = shuffle;
+        std::mem::drop(writer);
+        self.save()
+    }
+
+    pub fn set_audio_repeat(&self, repeat: Repeat) -> AnyResult<()> {
+        let mut writer = self.data.write().map_err(config_err)?;
+        writer.audio_repeat = repeat;
+        std::mem::drop(writer);
+        self.save()
+    }
+
+    pub fn set_audio_playback_rate(&self, rate: Option<f32>) -> AnyResult<()> {
+        let mut writer = self.data.write().map_err(config_err)?;
+        writer.audio_playback_rate = rate;
         std::mem::drop(writer);
         self.save()
     }

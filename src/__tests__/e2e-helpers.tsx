@@ -57,6 +57,7 @@ export function beforeEachSetup() {
     // Mock Bridges
     vi.doMock('../lib/bridge-database');
     vi.doMock('../lib/bridge-config');
+    vi.doMock('../lib/bridge-player');
     vi.doMock('../lib/cover');
 
     // Reset mock database, config, player, and library store state between tests
@@ -64,8 +65,10 @@ export function beforeEachSetup() {
     await DatabaseBridge.reset();
     const { default: ConfigBridge } = await import('../lib/bridge-config');
     await ConfigBridge.set('dismissed_scan_version', 0);
+    const { default: PlayerBridge } = await import('../lib/bridge-player');
+    await PlayerBridge.stop();
     const { default: player } = await import('../lib/player');
-    player.stop();
+    await player.hydrate();
     const { default: useLibraryStore } = await import('../lib/store');
     useLibraryStore.setState({ search: '' });
     const { default: queryClient } = await import('../lib/query-client');

@@ -5,17 +5,11 @@ use ts_rs::TS;
 #[ts(export, export_to = "../../src/generated/typings.ts")]
 pub enum IPCEvent<'a> {
     Unknown(&'a str),
-    // Playback-related events
-    PlaybackPlay,
-    PlaybackPause,
-    PlaybackStop,
-    PlaybackPlayPause,
-    PlaybackPrevious,
-    PlaybackNext,
-    PlaybackStart,
-    // Scan-related events
+    PlayerStateChanged,
+    PlayerTimeUpdate,
+    PlayerTrackEnded,
+    PlayerError,
     LibraryScanProgress,
-    // Menu-related events
     GoToLibrary,
     GoToPlaylists,
     GoToSettings,

@@ -1,13 +1,15 @@
-import { convertFileSrc } from '@tauri-apps/api/core';
 import EventEmitter from 'eventemitter3';
-import debounce from 'lodash-es/debounce';
 
-import type { Repeat, Track } from '../generated/typings';
-import type { QueueOrigin } from '../types/museeks';
+import type {
+  PlayerErrorPayload,
+  PlayerStateSnapshot,
+  QueueOrigin,
+  Repeat,
+  Track,
+} from '../generated/typings';
 import ConfigBridge from './bridge-config';
-import { getCover } from './cover';
+import PlayerBridge from './bridge-player';
 import { logAndNotifyError } from './utils';
-import { shuffleTracks } from './utils-player';
 
 interface PlayerOptions {
   playbackRate?: number;
@@ -17,9 +19,6 @@ interface PlayerOptions {
   shuffle?: boolean;
 }
 
-/**
- * Player state that gets emitted on changes
- */
 export interface PlayerState {
   queue: Track[];
   queueCursor: number | null;
@@ -31,44 +30,29 @@ export interface PlayerState {
   isPaused: boolean;
 }
 
-/**
- * Events emitted by the Player
- */
 export interface PlayerEvents {
-  // Playback events
   play: () => void;
   pause: () => void;
   stop: () => void;
   ended: () => void;
-  error: (error: MediaError) => void;
+  error: (error: PlayerErrorPayload) => void;
   timeupdate: (currentTime: number) => void;
   loadstart: () => void;
-
-  // State change event (for React hooks)
   stateChange: (state: PlayerState) => void;
-
-  // Track change event
   trackChange: (track: Track | null) => void;
 }
 
-/**
- * Enhanced Player class that manages both audio playback and queue state.
- * Extends EventEmitter to notify React components of state changes.
- */
 class Player extends EventEmitter<PlayerEvents> {
-  private readonly audio: HTMLAudioElement;
-
-  // Queue state
   private queue: Track[];
-  private oldQueue: Track[]; // Backup for shuffle/unshuffle
   private queueCursor: number | null;
   private queueOrigin: QueueOrigin | null;
-
-  // Playback modes
   private repeat: Repeat;
   private shuffle: boolean;
-
-  // Cached state for useSyncExternalStore
+  private volume: number;
+  private muted: boolean;
+  private playbackRate: number;
+  private paused: boolean;
+  private currentTime: number;
   private state: PlayerState | null = null;
 
   constructor(options?: PlayerOptions) {
@@ -83,23 +67,17 @@ class Player extends EventEmitter<PlayerEvents> {
       ...options,
     };
 
-    this.audio = new Audio();
     this.queue = [];
-    this.oldQueue = [];
     this.queueCursor = null;
     this.queueOrigin = null;
     this.repeat = mergedOptions.repeat;
     this.shuffle = mergedOptions.shuffle;
+    this.volume = mergedOptions.volume;
+    this.muted = mergedOptions.muted;
+    this.playbackRate = mergedOptions.playbackRate;
+    this.paused = true;
+    this.currentTime = 0;
 
-    this.audio.defaultPlaybackRate = mergedOptions.playbackRate;
-    this.audio.playbackRate = mergedOptions.playbackRate;
-    this.audio.volume = mergedOptions.volume;
-    this.audio.muted = mergedOptions.muted;
-
-    this.setupAudioListeners();
-    this.setupMediaSession();
-
-    // Bind methods that are used as callbacks
     this.play = this.play.bind(this);
     this.pause = this.pause.bind(this);
     this.playPause = this.playPause.bind(this);
@@ -115,261 +93,133 @@ class Player extends EventEmitter<PlayerEvents> {
     this.setQueue = this.setQueue.bind(this);
     this.toggleShuffle = this.toggleShuffle.bind(this);
     this.toggleRepeat = this.toggleRepeat.bind(this);
-    this.setTrack = this.setTrack.bind(this);
     this.setCurrentTime = this.setCurrentTime.bind(this);
     this.setVolume = this.setVolume.bind(this);
     this.toggleMute = this.toggleMute.bind(this);
     this.unmute = this.unmute.bind(this);
     this.setPlaybackRate = this.setPlaybackRate.bind(this);
+    this.hydrate = this.hydrate.bind(this);
   }
 
-  /**
-   * Setup internal audio element event listeners
-   */
-  private setupAudioListeners() {
-    this.audio.addEventListener('play', () => {
-      this.emit('play');
-      this.emitStateChange();
-    });
-
-    this.audio.addEventListener('pause', () => {
-      this.emit('pause');
-      this.emitStateChange();
-    });
-
-    this.audio.addEventListener('ended', async () => {
-      this.emit('ended');
-      // Auto-advance to next track
-      await this.next();
-    });
-
-    this.audio.addEventListener('error', () => {
-      if (this.audio.error) {
-        this.emit('error', this.audio.error);
-      }
-    });
-
-    this.audio.addEventListener('timeupdate', () => {
-      this.emit('timeupdate', this.audio.currentTime);
-    });
-
-    this.audio.addEventListener('loadstart', () => {
-      this.emit('loadstart');
-    });
-
-    // Emit volume changes
-    this.audio.addEventListener('volumechange', () => {
-      this.emitStateChange();
-    });
-  }
-
-  /**
-   * Setup MediaSession integration (for OS media controls, MPRIS, etc.)
-   */
-  private setupMediaSession() {
-    if (!('mediaSession' in navigator)) {
-      return;
-    }
-
-    // Update playback state when audio plays
-    this.audio.addEventListener('play', () => {
-      navigator.mediaSession.playbackState = 'playing';
-    });
-
-    // Update playback state when audio pauses
-    this.audio.addEventListener('pause', () => {
-      navigator.mediaSession.playbackState = 'paused';
-    });
-
-    // Sync metadata when track loads
-    this.audio.addEventListener('loadstart', async () => {
-      await this.syncMediaSession();
-    });
-
-    // Setup action handlers
-    navigator.mediaSession.setActionHandler('play', () => {
-      this.play().catch(logAndNotifyError);
-    });
-    navigator.mediaSession.setActionHandler('pause', () => {
-      this.pause();
-    });
-    navigator.mediaSession.setActionHandler('previoustrack', () => {
-      this.previous().catch(logAndNotifyError);
-    });
-    navigator.mediaSession.setActionHandler('nexttrack', () => {
-      this.next().catch(logAndNotifyError);
-    });
-  }
-
-  /**
-   * Sync current track metadata with MediaSession API
-   */
-  private async syncMediaSession() {
-    if (!('mediaSession' in navigator) || !('MediaMetadata' in globalThis)) {
-      return;
-    }
-
-    const track = this.getTrack();
-    if (!track) {
-      return;
-    }
-
-    const cover = await getCover(track.path);
-
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artists.join(', '),
-      album: track.album,
-      artwork: cover ? [{ src: cover }] : undefined,
-    });
-  }
-
-  /**
-   * Emit state change event for React hooks
-   */
   private emitStateChange() {
-    // Invalidate cache when state changes
     this.state = null;
     this.emit('stateChange', this.getState());
   }
 
-  /**
-   * Get current player state snapshot with caching for useSyncExternalStore.
-   * Returns the same reference when called multiple times without state changes.
-   */
+  applySnapshot(snapshot: PlayerStateSnapshot) {
+    const prevTrack = this.getTrack();
+    const prevPaused = this.paused;
+    const prevTime = this.currentTime;
+
+    this.queue = snapshot.queue;
+    this.queueCursor = snapshot.queue_cursor;
+    this.queueOrigin = snapshot.queue_origin;
+    this.repeat = snapshot.repeat;
+    this.shuffle = snapshot.shuffle;
+    this.volume = snapshot.volume;
+    this.muted = snapshot.muted;
+    this.playbackRate = snapshot.playback_rate;
+    this.paused = snapshot.is_paused;
+    this.currentTime = snapshot.current_time;
+
+    const nextTrack = this.getTrack();
+    const trackChanged = prevTrack?.id !== nextTrack?.id;
+
+    this.emitStateChange();
+
+    if (prevTime !== this.currentTime) {
+      this.emit('timeupdate', this.currentTime);
+    }
+
+    if (trackChanged) {
+      this.emit('trackChange', nextTrack);
+      if (nextTrack !== null) {
+        this.emit('loadstart');
+      }
+    }
+
+    if (nextTrack === null && prevTrack !== null) {
+      this.emit('stop');
+    } else if (!this.paused && (prevPaused || trackChanged)) {
+      this.emit('play');
+    } else if (this.paused && !prevPaused) {
+      this.emit('pause');
+    }
+  }
+
+  applyTimeUpdate(time: number) {
+    this.currentTime = time;
+    this.emit('timeupdate', time);
+  }
+
+  emitEnded() {
+    this.emit('ended');
+  }
+
+  emitError(error: PlayerErrorPayload) {
+    this.emit('error', error);
+  }
+
+  async hydrate() {
+    const snapshot = await PlayerBridge.getState();
+    this.applySnapshot(snapshot);
+  }
+
   getState(): PlayerState {
-    // Return cached state if available
     if (this.state !== null) {
       return this.state;
     }
 
-    // Create new state object
     this.state = {
       queue: [...this.queue],
       queueCursor: this.queueCursor,
       queueOrigin: this.queueOrigin,
       repeat: this.repeat,
       shuffle: this.shuffle,
-      volume: this.audio.volume,
-      muted: this.audio.muted,
-      isPaused: this.audio.paused,
+      volume: this.volume,
+      muted: this.muted,
+      isPaused: this.paused,
     };
 
     return this.state;
   }
 
-  // ============================================================================
-  // Playback controls
-  // ============================================================================
-
   async play() {
-    if (!this.audio.src) {
-      throw new Error('Trying to play a track but no audio.src is defined');
-    }
-
-    try {
-      await this.audio.play();
-    } catch (error) {
-      // Rapid track switches or pause/stop during load abort the in-flight play()
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return;
-      }
-      throw error;
-    }
+    const snapshot = await PlayerBridge.play();
+    this.applySnapshot(snapshot);
   }
 
   pause() {
-    this.audio.pause();
+    PlayerBridge.pause()
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
   stop() {
-    this.audio.pause();
-
-    this.queue = [];
-    this.queueCursor = null;
-    this.queueOrigin = null;
-    this.emit('stop');
-    this.emitStateChange();
+    PlayerBridge.stop()
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
   async playPause() {
     try {
-      if (this.audio.paused && this.queue.length > 0) {
-        await this.play();
-      } else {
-        this.pause();
-      }
+      const snapshot = await PlayerBridge.playPause();
+      this.applySnapshot(snapshot);
     } catch (error) {
       logAndNotifyError(error);
     }
   }
 
-  /**
-   * Jump to next track in queue
-   */
   async next() {
-    if (this.queueCursor === null) {
-      return;
-    }
-
-    let newQueueCursor: number;
-
-    if (this.repeat === 'One') {
-      newQueueCursor = this.queueCursor;
-    } else if (
-      this.repeat === 'All' &&
-      this.queueCursor === this.queue.length - 1
-    ) {
-      // Last track with repeat all -> go to first
-      newQueueCursor = 0;
-    } else {
-      newQueueCursor = this.queueCursor + 1;
-    }
-
-    const track = this.queue[newQueueCursor];
-
-    if (track !== undefined) {
-      this.queueCursor = newQueueCursor;
-      await this.setTrack(track);
-      await this.play();
-    } else {
-      this.stop();
-    }
+    const snapshot = await PlayerBridge.next();
+    this.applySnapshot(snapshot);
   }
 
-  /**
-   * Jump to previous track, or restart current track if > 5 seconds
-   */
   async previous() {
-    if (this.queueCursor === null) {
-      return;
-    }
-
-    let newQueueCursor = this.queueCursor;
-
-    // If track started less than 5 seconds ago, play the previous track
-    if (this.audio.currentTime < 5) {
-      newQueueCursor = this.queueCursor - 1;
-    }
-
-    const track = this.queue[newQueueCursor];
-
-    if (track !== undefined) {
-      this.queueCursor = newQueueCursor;
-      await this.setTrack(track);
-      await this.play();
-    } else {
-      this.stop();
-    }
+    const snapshot = await PlayerBridge.previous();
+    this.applySnapshot(snapshot);
   }
 
-  // ============================================================================
-  // Queue management
-  // ============================================================================
-
-  /**
-   * Start playing a new queue
-   */
   async start(
     tracks: Track[],
     trackID: string | null,
@@ -378,303 +228,138 @@ class Player extends EventEmitter<PlayerEvents> {
     if (tracks.length === 0) {
       return;
     }
-
-    const targetTrackID = trackID ?? tracks[0].id;
-    const queuePosition = tracks.findIndex((t) => t.id === targetTrackID);
-
-    if (queuePosition === -1) {
-      return;
-    }
-
-    let queue = [...tracks];
-    let queueCursor = queuePosition;
-    const oldQueue = [...tracks];
-
-    // Apply shuffle if enabled
-    if (this.shuffle) {
-      queue = shuffleTracks(queue, queueCursor);
-      queueCursor = 0;
-    }
-
-    this.queue = queue;
-    this.oldQueue = oldQueue;
-    this.queueCursor = queueCursor;
-    this.queueOrigin = queueOrigin;
-
-    const track = queue[queueCursor];
-    await this.setTrack(track);
-    await this.play().catch(logAndNotifyError);
+    const snapshot = await PlayerBridge.start(tracks, trackID, queueOrigin);
+    this.applySnapshot(snapshot);
   }
 
-  /**
-   * Start playing from a specific position in the current queue
-   */
   async startFromQueue(index: number) {
-    const track = this.queue[index];
-    if (!track) {
-      return;
-    }
-
-    this.queueCursor = index;
-    await this.setTrack(track);
-    await this.play();
+    const snapshot = await PlayerBridge.startFromQueue(index);
+    this.applySnapshot(snapshot);
   }
 
-  /**
-   * Add tracks to the end of the queue
-   */
   addToQueue(tracks: Track[]) {
-    this.queue = [...this.queue, ...tracks];
-
-    // If queue was empty, set cursor to 0
-    if (this.queueCursor === null && tracks.length > 0) {
-      this.queueCursor = 0;
-    }
-
-    this.emitStateChange();
+    PlayerBridge.addToQueue(tracks)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Add tracks after the currently playing track
-   */
   addNextInQueue(tracks: Track[]) {
-    if (this.queueCursor === null) {
-      this.queue = tracks;
-      this.queueCursor = 0;
-    } else {
-      this.queue.splice(this.queueCursor + 1, 0, ...tracks);
-    }
-
-    this.emitStateChange();
+    PlayerBridge.addNextInQueue(tracks)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Remove a track from the queue
-   */
   removeFromQueue(index: number) {
-    if (this.queueCursor === null) {
-      return;
-    }
-
-    // Convert relative index to absolute
-    const absoluteIndex = this.queueCursor + index + 1;
-    this.queue.splice(absoluteIndex, 1);
-    this.emitStateChange();
+    PlayerBridge.removeFromQueue(index)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Clear all tracks after the current one
-   */
   clearQueue() {
-    if (this.queueCursor === null) {
-      return;
-    }
-
-    this.queue = this.queue.slice(0, this.queueCursor + 1);
-    this.emitStateChange();
+    PlayerBridge.clearQueue()
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Set the entire queue (used for reordering)
-   */
   setQueue(tracks: Track[]) {
-    this.queue = tracks;
-    this.emitStateChange();
+    PlayerBridge.setQueue(tracks)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Get the current queue
-   */
   getQueue(): Track[] {
     return [...this.queue];
   }
 
-  /**
-   * Get queue cursor
-   */
   getQueueCursor(): number | null {
     return this.queueCursor;
   }
 
-  /**
-   * Get queue origin
-   */
   getQueueOrigin(): QueueOrigin | null {
     return this.queueOrigin;
   }
 
-  // ============================================================================
-  // Shuffle & Repeat
-  // ============================================================================
-
-  /**
-   * Toggle shuffle mode
-   */
   async toggleShuffle() {
-    const nextShuffleState = !this.shuffle;
-
-    if (this.queueCursor === null) {
-      this.shuffle = nextShuffleState;
-      this.emitStateChange();
-      await ConfigBridge.set('audio_shuffle', nextShuffleState);
-      return;
-    }
-
-    const trackPlayingID = this.queue[this.queueCursor].id;
-
-    if (nextShuffleState) {
-      // Enable shuffle
-      const newQueue = shuffleTracks([...this.queue], this.queueCursor);
-      this.oldQueue = this.queue;
-      this.queue = newQueue;
-      this.queueCursor = 0;
-    } else {
-      // Disable shuffle - restore original order
-      const currentTrackIndex = this.oldQueue.findIndex(
-        (track) => track.id === trackPlayingID,
-      );
-      this.queue = [...this.oldQueue];
-      this.queueCursor = currentTrackIndex;
-    }
-
-    this.shuffle = nextShuffleState;
-    this.emitStateChange();
-    await ConfigBridge.set('audio_shuffle', nextShuffleState);
+    const snapshot = await PlayerBridge.toggleShuffle();
+    this.applySnapshot(snapshot);
   }
 
-  /**
-   * Toggle repeat mode (cycles through None -> All -> One -> None)
-   */
   async toggleRepeat() {
-    let nextRepeatState: Repeat = 'None';
-
-    // Cycle through modes
-    switch (this.repeat) {
-      case 'None':
-        nextRepeatState = 'All';
-        break;
-      case 'All':
-        nextRepeatState = 'One';
-        break;
-      case 'One':
-        nextRepeatState = 'None';
-        break;
-    }
-
-    this.repeat = nextRepeatState;
-    this.emitStateChange();
-    await ConfigBridge.set('audio_repeat', nextRepeatState);
+    const snapshot = await PlayerBridge.toggleRepeat();
+    this.applySnapshot(snapshot);
   }
 
-  /**
-   * Get shuffle state
-   */
   getShuffle(): boolean {
     return this.shuffle;
   }
 
-  /**
-   * Get repeat state
-   */
   getRepeat(): Repeat {
     return this.repeat;
   }
 
-  // ============================================================================
-  // Track management
-  // ============================================================================
-
-  async setTrack(track: Track) {
-    this.audio.src = convertFileSrc(track.path);
-
-    this.emit('trackChange', track);
-    this.emitStateChange();
-  }
-
-  /**
-   * Get the currently playing track (from queue at cursor position)
-   */
   getTrack(): Track | null {
     if (this.queue.length > 0 && this.queueCursor !== null) {
-      return this.queue[this.queueCursor];
+      return this.queue[this.queueCursor] ?? null;
     }
     return null;
   }
 
-  // ============================================================================
-  // Audio controls
-  // ============================================================================
-
   setCurrentTime(time: number) {
-    this.audio.currentTime = time;
+    this.currentTime = Math.max(0, time);
+    this.emit('timeupdate', this.currentTime);
+    PlayerBridge.seek(time)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
   getCurrentTime(): number {
-    return this.audio.currentTime;
+    return this.currentTime;
   }
 
   setVolume(volume: number) {
-    this.audio.volume = volume;
+    this.volume = Math.max(0, Math.min(1, volume));
     this.emitStateChange();
-    this.saveVolumeDebounced(volume);
+    PlayerBridge.setVolume(volume)
+      .then((snapshot) => this.applySnapshot(snapshot))
+      .catch(logAndNotifyError);
   }
 
-  /**
-   * Debounced volume save to avoid too many writes to config
-   */
-  private readonly saveVolumeDebounced = debounce((volume: number) => {
-    void ConfigBridge.set('audio_volume', volume);
-  }, 500);
-
   getVolume(): number {
-    return this.audio.volume;
+    return this.volume;
   }
 
   async toggleMute() {
-    this.audio.muted = !this.audio.muted;
-    this.emitStateChange();
-    await ConfigBridge.set('audio_muted', this.audio.muted);
+    const snapshot = await PlayerBridge.toggleMute();
+    this.applySnapshot(snapshot);
   }
 
   async unmute() {
-    this.audio.muted = false;
-    this.emitStateChange();
-    await ConfigBridge.set('audio_muted', this.audio.muted);
+    const snapshot = await PlayerBridge.unmute();
+    this.applySnapshot(snapshot);
   }
 
   isMuted(): boolean {
-    return this.audio.muted;
+    return this.muted;
   }
 
   isPaused(): boolean {
-    return this.audio.paused;
+    return this.paused;
   }
 
   async setPlaybackRate(rate: number) {
-    // Validate range
-    if (!Number.isNaN(rate) && rate >= 0.5 && rate <= 5) {
-      this.audio.playbackRate = rate;
-      this.audio.defaultPlaybackRate = rate;
-      this.emitStateChange();
-      await ConfigBridge.set('audio_playback_rate', rate);
-    } else {
-      this.audio.playbackRate = 1.0;
-      this.audio.defaultPlaybackRate = 1.0;
-      this.emitStateChange();
-      await ConfigBridge.set('audio_playback_rate', null);
-    }
+    const normalized =
+      !Number.isNaN(rate) && rate >= 0.5 && rate <= 5 ? rate : null;
+    const snapshot = await PlayerBridge.setPlaybackRate(normalized);
+    this.applySnapshot(snapshot);
   }
 
   getPlaybackRate(): number {
-    return this.audio.playbackRate;
+    return this.playbackRate;
   }
 }
 
 export type PlayerInstance = InstanceType<typeof Player>;
 
-/**
- * Create and export singleton player instance
- */
 const playerInstance = new Player({
   volume: ConfigBridge.getInitial('audio_volume'),
   playbackRate: ConfigBridge.getInitial('audio_playback_rate') ?? 1,
@@ -685,5 +370,4 @@ const playerInstance = new Player({
 
 export default playerInstance;
 
-// Expose for debugging
 window.__MUSEEKS_PLAYER = playerInstance;

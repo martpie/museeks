@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { sendNotification } from '@tauri-apps/plugin-notification';
 import { useEffect } from 'react';
 
+import type { PlayerErrorPayload } from '../generated/typings';
 import { usePlayerState } from '../hooks/usePlayer';
 import ConfigBridge from '../lib/bridge-config';
 import { getCover } from '../lib/cover';
@@ -12,33 +13,39 @@ import toastManager from '../lib/toast-manager';
 import { logAndNotifyError } from '../lib/utils';
 
 const AUDIO_ERRORS = {
-  aborted: 'The video playback was aborted.',
+  aborted: 'The audio playback was aborted.',
   corrupt: 'The audio playback was aborted due to a corruption problem.',
   notFound:
     'The track file could not be found. It may be due to a file move or an unmounted partition.',
+  unsupportedFormat: 'The audio format is not supported.',
+  device: 'Could not open an audio output device.',
   unknown: 'An unknown error occurred.',
 };
 
-/**
- * Handle player events for notifications and error handling
- */
 function PlayerEvents() {
   const queueOrigin = usePlayerState((state) => state.queueOrigin);
   const navigate = useNavigate();
 
   useEffect(() => {
-    function handleAudioError(error: MediaError) {
-      player.stop();
-
-      switch (error.code) {
-        case error.MEDIA_ERR_ABORTED:
+    function handleAudioError(error: PlayerErrorPayload) {
+      switch (error.kind) {
+        case 'Aborted':
           toastManager.add({ title: AUDIO_ERRORS.aborted, type: 'warning' });
           break;
-        case error.MEDIA_ERR_DECODE:
+        case 'Corrupt':
           toastManager.add({ title: AUDIO_ERRORS.corrupt, type: 'danger' });
           break;
-        case error.MEDIA_ERR_SRC_NOT_SUPPORTED:
+        case 'NotFound':
           toastManager.add({ title: AUDIO_ERRORS.notFound, type: 'danger' });
+          break;
+        case 'UnsupportedFormat':
+          toastManager.add({
+            title: AUDIO_ERRORS.unsupportedFormat,
+            type: 'danger',
+          });
+          break;
+        case 'Device':
+          toastManager.add({ title: AUDIO_ERRORS.device, type: 'danger' });
           break;
         default:
           toastManager.add({ title: AUDIO_ERRORS.unknown, type: 'danger' });
@@ -67,16 +74,12 @@ function PlayerEvents() {
         body: `${track.artists.join(', ')}\n${track.album}`,
         silent: true,
         icon: cover ?? undefined,
-        // TODO: onClick event https://github.com/tauri-apps/tauri/issues/3698
-        // show + focus + unminimize
       });
     }
 
     async function onTrackEnded() {
       const isFocused = await getCurrentWindow().isFocused();
 
-      // If follow track is enabled, switch to the right view + scroll to the track
-      // Do not do it if the app is focused, as users could be interacting with the app
       if (
         (await ConfigBridge.get('audio_follow_playing_track')) &&
         !isFocused
@@ -85,7 +88,6 @@ function PlayerEvents() {
       }
     }
 
-    // Bind player events
     player.on('play', notifyTrackChange);
     player.on('error', handleAudioError);
     player.on('ended', onTrackEnded);

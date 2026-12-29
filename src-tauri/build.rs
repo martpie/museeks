@@ -50,6 +50,32 @@ fn main() {
             .plugin(
                 "sleepblocker",
                 tauri_build::InlinedPlugin::new().commands(&["enable", "disable"]),
+            )
+            .plugin(
+                "player",
+                tauri_build::InlinedPlugin::new().commands(&[
+                    "get_state",
+                    "play",
+                    "pause",
+                    "play_pause",
+                    "stop",
+                    "next",
+                    "previous",
+                    "start",
+                    "start_from_queue",
+                    "add_to_queue",
+                    "add_next_in_queue",
+                    "remove_from_queue",
+                    "clear_queue",
+                    "set_queue",
+                    "toggle_shuffle",
+                    "toggle_repeat",
+                    "seek",
+                    "set_volume",
+                    "toggle_mute",
+                    "unmute",
+                    "set_playback_rate",
+                ]),
             ),
     )
     .expect("Failed to run tauri-build");
