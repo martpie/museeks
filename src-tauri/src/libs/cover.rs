@@ -5,7 +5,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
@@ -42,6 +42,7 @@ const JPEG_QUALITY: u8 = 85;
 pub const DEFAULT_MAX_DISK_BYTES: u64 = 200 * 1024 * 1024;
 pub const DEFAULT_MAX_INDEX_ENTRIES: usize = 2_048;
 const EVICTION_CHECK_INTERVAL: usize = 64;
+const STALE_TMP_AGE: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../src/generated/typings.ts")]
@@ -126,10 +127,9 @@ struct TrackCoverEntry {
     /// 32-char lowercase hex SHA-256 prefix of raw cover bytes, or `None` when no cover exists.
     hash: Option<String>,
     track_stamp: FileStamp,
-    /// Companion path whose changes invalidate this entry: the external cover file for
-    /// filesystem covers, or the parent directory for negative cache entries.
-    watch_path: Option<PathBuf>,
-    watch_stamp: Option<FileStamp>,
+    /// Companion paths checked on demand via `stat`: the external cover file for filesystem
+    /// hits, or the parent directory + any rejected cover candidates for negative entries.
+    watched: Vec<(PathBuf, FileStamp)>,
 }
 
 impl TrackCoverEntry {
@@ -137,10 +137,12 @@ impl TrackCoverEntry {
         if stamp_async(&self.track_path).await != Some(self.track_stamp) {
             return false;
         }
-        match (&self.watch_path, self.watch_stamp) {
-            (Some(path), Some(expected)) => stamp_async(path).await == Some(expected),
-            _ => true,
+        for (path, expected) in &self.watched {
+            if stamp_async(path).await != Some(*expected) {
+                return false;
+            }
         }
+        true
     }
 }
 
@@ -196,7 +198,23 @@ impl CoverCache {
                 warn!("Failed to create cover cache directory {:?}: {}", dir, err);
             }
         }
+        cache.cleanup_abandoned_temp_files();
         cache
+    }
+
+    /// Remove any `.tmp` files left behind by a previous run before writers start.
+    fn cleanup_abandoned_temp_files(&self) {
+        for resolution in [CoverResolution::Small, CoverResolution::Default] {
+            let Ok(entries) = fs::read_dir(self.resolution_dir(resolution)) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("tmp") {
+                    let _ = fs::remove_file(path);
+                }
+            }
+        }
     }
 
     fn resolution_dir(&self, resolution: CoverResolution) -> PathBuf {
@@ -333,6 +351,7 @@ impl CoverCache {
 
     /// Remove stale `.tmp` files and evict oldest thumbnails if disk usage exceeds `max_disk_bytes`.
     pub fn evict_if_needed(&self) {
+        let now = SystemTime::now();
         let mut files: Vec<(PathBuf, u64, SystemTime)> = Vec::new();
         let mut total_bytes: u64 = 0;
 
@@ -342,18 +361,24 @@ impl CoverCache {
             };
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().and_then(|e| e.to_str()) == Some("tmp") {
-                    let _ = fs::remove_file(&path);
-                    continue;
-                }
                 let Ok(meta) = entry.metadata() else {
                     continue;
                 };
-                if meta.is_file() {
-                    let len = meta.len();
-                    total_bytes = total_bytes.saturating_add(len);
-                    files.push((path, len, meta.modified().unwrap_or(SystemTime::UNIX_EPOCH)));
+                if !meta.is_file() {
+                    continue;
                 }
+                let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+                if path.extension().and_then(|e| e.to_str()) == Some("tmp") {
+                    // Only remove abandoned temp files; skip recent ones so concurrent writes
+                    // between `fs::write` and `fs::rename` are never deleted.
+                    if now.duration_since(modified).unwrap_or_default() >= STALE_TMP_AGE {
+                        let _ = fs::remove_file(&path);
+                    }
+                    continue;
+                }
+                let len = meta.len();
+                total_bytes = total_bytes.saturating_add(len);
+                files.push((path, len, modified));
             }
         }
 
@@ -400,8 +425,7 @@ impl CoverCache {
                         track_path: track_path.to_path_buf(),
                         hash: Some(resolved.hash.clone()),
                         track_stamp,
-                        watch_path: None,
-                        watch_stamp: None,
+                        watched: Vec::new(),
                     },
                 );
                 return Some(resolved);
@@ -409,14 +433,17 @@ impl CoverCache {
         }
 
         // 2. External cover files in the track's immediate directory.
+        let mut rejected_candidates: Vec<(PathBuf, FileStamp)> = Vec::new();
         for cover_path in find_filesystem_covers(track_path) {
             let Some(cover_stamp) = stamp_blocking(&cover_path) else {
                 continue;
             };
             if cover_stamp.1 == 0 || cover_stamp.1 > MAX_COVER_FILE_BYTES {
+                rejected_candidates.push((cover_path, cover_stamp));
                 continue;
             }
             let Ok(raw_bytes) = fs::read(&cover_path) else {
+                rejected_candidates.push((cover_path, cover_stamp));
                 continue;
             };
             if let Some(resolved) = self.ensure_thumbnail_cached(&raw_bytes, resolution) {
@@ -426,25 +453,29 @@ impl CoverCache {
                         track_path: track_path.to_path_buf(),
                         hash: Some(resolved.hash.clone()),
                         track_stamp,
-                        watch_path: Some(cover_path),
-                        watch_stamp: Some(cover_stamp),
+                        watched: vec![(cover_path, cover_stamp)],
                     },
                 );
                 return Some(resolved);
             }
+            rejected_candidates.push((cover_path, cover_stamp));
         }
 
-        // 3. Negative cache entry; invalidated if the track or its parent directory changes.
-        let parent_dir = track_path.parent().map(Path::to_path_buf);
-        let parent_stamp = parent_dir.as_deref().and_then(stamp_blocking);
+        // 3. Negative cache entry; invalidated if the track, its parent directory, or any
+        //    previously rejected external cover file is modified in place.
+        let mut watched = rejected_candidates;
+        if let Some(parent_dir) = track_path.parent()
+            && let Some(parent_stamp) = stamp_blocking(parent_dir)
+        {
+            watched.push((parent_dir.to_path_buf(), parent_stamp));
+        }
         self.insert_index(
             track_id.to_string(),
             TrackCoverEntry {
                 track_path: track_path.to_path_buf(),
                 hash: None,
                 track_stamp,
-                watch_path: parent_dir,
-                watch_stamp: parent_stamp,
+                watched,
             },
         );
         None

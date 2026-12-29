@@ -48,6 +48,7 @@ export default function Cover(props: Props) {
   const shouldRenderCurrent = !isFailed;
 
   const markLoaded = (loadedUrl: string) => {
+    setFailedSrc(null);
     setDisplay((prev) =>
       prev.src === loadedUrl
         ? prev

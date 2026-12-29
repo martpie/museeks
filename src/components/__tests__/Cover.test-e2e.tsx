@@ -114,6 +114,31 @@ describe('Cover', () => {
     const img = screen.getByRole('img', { name: 'Album cover' });
     await expect.element(img).toBeVisible();
     await expect.element(img).toHaveAttribute('aria-hidden', 'false');
+
+    // Returning to the same previously failed URL after another track loaded must
+    // mount a fresh <img> to retry rather than staying stuck on the old failedSrc.
+    let sawRetryImg = false;
+    const observer = new MutationObserver(() => {
+      if (
+        screen.container.querySelector('img[src="/non-existent-cover.jpg"]') !==
+        null
+      ) {
+        sawRetryImg = true;
+      }
+    });
+    observer.observe(screen.container, { childList: true, subtree: true });
+
+    await screen.rerender(
+      <I18nProvider i18n={i18n}>
+        <div style={{ width: 128, height: 128 }}>
+          <Cover track={makeTrack('track-missing')} />
+        </div>
+      </I18nProvider>,
+    );
+
+    await expect.poll(() => sawRetryImg).toBe(true);
+    observer.disconnect();
+    await expect.poll(() => screen.container.querySelector('img')).toBeNull();
   });
 
   test('keeps the previous cover visible when switching tracks without flashing the note placeholder', async () => {

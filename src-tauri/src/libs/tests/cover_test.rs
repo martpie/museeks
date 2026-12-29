@@ -232,6 +232,35 @@ async fn cover_cache_falls_back_from_corrupt_embedded_art_to_filesystem_and_trac
     let img = image::load_from_memory(&bytes).unwrap();
     assert_eq!((img.width(), img.height()), (128, 128));
 
+    // Overwriting an existing corrupt cover file in place (without modifying directory mtime)
+    // must still invalidate the negative cache entry.
+    let replace_dir = TempDir::new().unwrap();
+    let replace_track = replace_dir.path().join("song.mp3");
+    write_mp3_with_pictures(&replace_track, Vec::new());
+    let cover_jpg = replace_dir.path().join("cover.jpg");
+    fs::write(&cover_jpg, b"corrupt").unwrap();
+
+    assert!(
+        cache
+            .get_cover_bytes("track-replace", replace_track.clone(), CoverResolution::Small)
+            .await
+            .is_none()
+    );
+
+    thread::sleep(Duration::from_millis(20));
+    fs::write(
+        &cover_jpg,
+        make_image_bytes(160, 160, [50, 180, 90], ImageFormat::Png),
+    )
+    .unwrap();
+
+    let repaired = cache
+        .get_cover_bytes("track-replace", replace_track, CoverResolution::Small)
+        .await
+        .unwrap();
+    let repaired_img = image::load_from_memory(&repaired).unwrap();
+    assert_eq!((repaired_img.width(), repaired_img.height()), (128, 128));
+
     assert!(
         cache
             .get_cover_bytes(
@@ -248,7 +277,15 @@ async fn cover_cache_falls_back_from_corrupt_embedded_art_to_filesystem_and_trac
 async fn cover_cache_evicts_oldest_files_and_supports_clear() {
     let music_dir = TempDir::new().unwrap();
     let cache_dir = TempDir::new().unwrap();
+
+    // Abandoned `.tmp` files from a previous run are cleaned up on cache initialization.
+    let small_dir = cache_dir.path().join("small");
+    fs::create_dir_all(&small_dir).unwrap();
+    let abandoned_tmp = small_dir.join(".abandoned.tmp");
+    fs::write(&abandoned_tmp, b"partial").unwrap();
+
     let cache = CoverCache::with_limits(cache_dir.path().to_path_buf(), 1, 16);
+    assert!(!abandoned_tmp.exists());
 
     let track = music_dir.path().join("song.mp3");
     write_mp3_with_pictures(
@@ -267,12 +304,15 @@ async fn cover_cache_evicts_oldest_files_and_supports_clear() {
         .unwrap();
     assert!(cached_path.is_file());
 
-    let stale_tmp = cache_dir.path().join("small").join(".stale.tmp");
-    fs::write(&stale_tmp, b"partial").unwrap();
+    // A fresh in-flight `.tmp` file must NOT be deleted during concurrent eviction.
+    let active_tmp = small_dir.join(".active.tmp");
+    fs::write(&active_tmp, b"in-progress").unwrap();
 
     cache.evict_if_needed();
-    assert!(!stale_tmp.exists());
+    assert!(active_tmp.exists());
     assert!(!cached_path.exists());
+
+    let _ = fs::remove_file(&active_tmp);
 
     let repopulated = cache
         .get_cover_path("track-evict", track, CoverResolution::Small)
