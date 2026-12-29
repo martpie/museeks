@@ -4,14 +4,16 @@ import * as stylex from '@stylexjs/stylex';
 import TrackListHeaderCell from './TrackListHeaderCell';
 
 type Props = {
+  ref?: React.Ref<HTMLDivElement>;
   sortable?: boolean;
 };
 
-export default function TrackListHeader({ sortable = true }: Props) {
+export default function TrackListHeader({ ref, sortable = true }: Props) {
   const { t } = useLingui();
 
   return (
     <div
+      ref={ref}
       {...stylex.props(styles.trackListHeader)}
       role="group"
       aria-label={t`Track list sorting options`}

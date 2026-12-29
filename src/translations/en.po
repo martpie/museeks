@@ -257,7 +257,7 @@ msgstr "Cancel"
 msgid "Remove"
 msgstr "Remove"
 
-#: src/components/TrackListDefault.tsx:126
+#: src/components/TrackListDefault.tsx:164
 #: src/components/TrackListGrouped.tsx:67
 msgid "Track list"
 msgstr "Track list"
@@ -269,30 +269,30 @@ msgstr "Track list"
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
-#: src/components/TrackListHeader.tsx:17
+#: src/components/TrackListHeader.tsx:19
 msgid "Track list sorting options"
 msgstr "Track list sorting options"
 
-#: src/components/TrackListHeader.tsx:26
+#: src/components/TrackListHeader.tsx:28
 #: src/routes/tracks.$trackID.tsx:88
 msgid "Title"
 msgstr "Title"
 
-#: src/components/TrackListHeader.tsx:31
+#: src/components/TrackListHeader.tsx:33
 #: src/routes/tracks.$trackID.tsx:241
 msgid "Duration"
 msgstr "Duration"
 
-#: src/components/TrackListHeader.tsx:36
+#: src/components/TrackListHeader.tsx:38
 msgid "Artist"
 msgstr "Artist"
 
-#: src/components/TrackListHeader.tsx:41
+#: src/components/TrackListHeader.tsx:43
 #: src/routes/tracks.$trackID.tsx:99
 msgid "Album"
 msgstr "Album"
 
-#: src/components/TrackListHeader.tsx:46
+#: src/components/TrackListHeader.tsx:48
 #: src/routes/tracks.$trackID.tsx:139
 msgid "Genre"
 msgstr "Genre"

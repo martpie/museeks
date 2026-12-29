@@ -438,6 +438,29 @@ export default function TrackList(props: Props) {
     ],
   );
 
+  const onContainerContextMenu = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        event.defaultPrevented ||
+        event.button === 2 ||
+        resolvedActiveTrackID == null ||
+        (event.target as HTMLElement).getAttribute('role') !== 'listbox'
+      ) {
+        return;
+      }
+
+      const activeIndex = tracks.findIndex(
+        (track) => track.id === resolvedActiveTrackID,
+      );
+      if (activeIndex !== -1) {
+        void onContextMenu(event, resolvedActiveTrackID, activeIndex).catch(
+          logAndNotifyError,
+        );
+      }
+    },
+    [onContextMenu, resolvedActiveTrackID, tracks],
+  );
+
   const rowHeight =
     tracksDensity === 'compact' ? ROW_HEIGHT_COMPACT : ROW_HEIGHT;
 
@@ -446,6 +469,7 @@ export default function TrackList(props: Props) {
       ref={containerRef}
       {...stylex.props(styles.trackList)}
       data-museeks-list
+      onContextMenu={onContainerContextMenu}
     >
       <Keybinding
         target={containerRef}

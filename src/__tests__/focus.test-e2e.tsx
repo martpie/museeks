@@ -1,4 +1,4 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser';
 
 import {
@@ -146,12 +146,37 @@ test('TrackList is a single tab stop with inset focus ring and ARIA active desce
   expect(document.activeElement).toBe(listboxEl);
   expect(listboxEl.matches(':focus-visible')).toBe(false);
   expect(getComputedStyle(listboxEl).outlineStyle).toBe('none');
-  expect(getComputedStyle(focusRingEl).boxShadow).toBe('none');
+  expect(getComputedStyle(focusRingEl).borderTopStyle).toBe('none');
   expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
     firstTrack.element().id,
   );
   expect(firstTrack.element().getAttribute('aria-setsize')).toBe('3');
   expect(firstTrack.element().getAttribute('aria-posinset')).toBe('1');
+
+  // Keyboard contextmenu event on the listbox opens the context menu for the active track
+  const tauriInternals = (
+    window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (...args: unknown[]) => unknown };
+    }
+  ).__TAURI_INTERNALS__;
+  const invokeSpy = vi
+    .spyOn(tauriInternals, 'invoke')
+    .mockResolvedValue([1, 'mock']);
+  const listboxContextEvent = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+  });
+  listboxEl.dispatchEvent(listboxContextEvent);
+  expect(listboxContextEvent.defaultPrevented).toBe(true);
+  await vi.waitFor(() => {
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'plugin:menu|popup',
+      expect.anything(),
+      undefined,
+    );
+  });
+  invokeSpy.mockRestore();
 
   // Keyboard navigation updates selection and aria-activedescendant (ArrowDown, End, Home)
   await userEvent.keyboard('[ArrowDown]');
@@ -178,8 +203,8 @@ test('TrackList is a single tab stop with inset focus ring and ARIA active desce
   expect(document.activeElement).toBe(listboxEl);
   expect(listboxEl.matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(listboxEl).outlineStyle).toBe('none');
-  expect(getComputedStyle(focusRingEl).boxShadow).toContain('inset');
-  expect(getComputedStyle(focusRingEl).boxShadow).toContain('2px');
+  expect(getComputedStyle(focusRingEl).borderTopStyle).toBe('solid');
+  expect(getComputedStyle(focusRingEl).borderTopWidth).toBe('2px');
   expect(Number(getComputedStyle(focusRingEl).zIndex)).toBeGreaterThan(5);
 
   // Pressing Tab once more leaves the entire track list (skips all rows and PlayingIndicator)
@@ -251,38 +276,45 @@ test('SideNav is a single tab stop with inset focus ring and arrow-key navigatio
 
   const sidebarScrollEl = artistsNav.element().parentElement!;
   const sidebarFocusRingEl = sidebarScrollEl.nextElementSibling as HTMLElement;
+  const firstLink = artistsNav.getByRole('link', { name: 'Captain_Sleepy' });
+  const secondLink = artistsNav.getByRole('link', { name: 'Desicomix07' });
+  const thirdLink = artistsNav.getByRole('link', { name: 'Jean-Paul-V' });
 
-  // Clicking an artist focuses the sidebar scroll pane without showing the focus-visible ring
-  await artistsNav.getByRole('link', { name: 'Captain_Sleepy' }).click();
-  expect(document.activeElement).toBe(sidebarScrollEl);
-  expect(sidebarScrollEl.matches(':focus-visible')).toBe(false);
-  expect(getComputedStyle(sidebarFocusRingEl).boxShadow).toBe('none');
+  // Only the active link is in the Tab order (roving tabIndex)
+  expect(firstLink.element().tabIndex).toBe(0);
+  expect(secondLink.element().tabIndex).toBe(-1);
+  expect(thirdLink.element().tabIndex).toBe(-1);
 
-  // ArrowDown switches to the next artist immediately and shows the inset focus-visible ring
+  // Clicking an artist focuses the link without showing the focus-visible pane ring
+  await firstLink.click();
+  expect(document.activeElement).toBe(firstLink.element());
+  expect(firstLink.element().matches(':focus-visible')).toBe(false);
+  expect(getComputedStyle(sidebarFocusRingEl).borderTopStyle).toBe('none');
+
+  // ArrowDown moves DOM focus & route to the next artist and lights up the inset pane ring
   await userEvent.keyboard('[ArrowDown]');
-  await expect
-    .element(artistsNav.getByRole('link', { name: 'Desicomix07' }))
-    .toHaveAttribute('data-status', 'active');
+  await expect.element(secondLink).toHaveAttribute('data-status', 'active');
   await expect.element(getTrackByName(/Majestic Blues/)).toBeInTheDocument();
-  expect(document.activeElement).toBe(sidebarScrollEl);
-  expect(sidebarScrollEl.matches(':focus-visible')).toBe(true);
-  expect(getComputedStyle(sidebarFocusRingEl).boxShadow).toContain('inset');
-  expect(getComputedStyle(sidebarFocusRingEl).boxShadow).toContain('2px');
+  expect(document.activeElement).toBe(secondLink.element());
+  expect(secondLink.element().tabIndex).toBe(0);
+  expect(firstLink.element().tabIndex).toBe(-1);
+  expect(secondLink.element().matches(':focus-visible')).toBe(true);
+  expect(getComputedStyle(secondLink.element()).outlineStyle).toBe('none');
+  expect(getComputedStyle(sidebarFocusRingEl).borderTopStyle).toBe('solid');
+  expect(getComputedStyle(sidebarFocusRingEl).borderTopWidth).toBe('2px');
 
-  // End and Home jump to the last and first artists
+  // End and Home jump focus & active route to the last and first artists
   await userEvent.keyboard('[End]');
-  await expect
-    .element(artistsNav.getByRole('link', { name: 'Jean-Paul-V' }))
-    .toHaveAttribute('data-status', 'active');
+  await expect.element(thirdLink).toHaveAttribute('data-status', 'active');
   await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  expect(document.activeElement).toBe(thirdLink.element());
 
   await userEvent.keyboard('[Home]');
-  await expect
-    .element(artistsNav.getByRole('link', { name: 'Captain_Sleepy' }))
-    .toHaveAttribute('data-status', 'active');
+  await expect.element(firstLink).toHaveAttribute('data-status', 'active');
   await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+  expect(document.activeElement).toBe(firstLink.element());
 
-  // Pressing Tab once moves straight from the sidebar to the TrackList (skipping all other artist links)
+  // Pressing Tab once moves straight from the active sidebar link to the TrackList
   await userEvent.tab();
   expect(document.activeElement).toBe(getTrackList().element());
 });

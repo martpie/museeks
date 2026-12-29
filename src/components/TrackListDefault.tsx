@@ -7,7 +7,13 @@ import {
 import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useCallback, useId, useImperativeHandle, useRef } from 'react';
+import {
+  useCallback,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import type React from 'react';
 
 import Scrollable from '../elements/Scrollable';
@@ -56,7 +62,34 @@ export default function TrackListDefault(props: Props) {
   const listId = useId();
 
   const trackPlayingID = usePlayingTrackID();
+  const headerRef = useRef<HTMLDivElement>(null);
   const innerScrollableRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const scrollEl = innerScrollableRef.current;
+    const headerEl = headerRef.current;
+    if (!scrollEl || !headerEl) {
+      return;
+    }
+
+    const updateHeaderPadding = () => {
+      const width = scrollEl.offsetWidth - scrollEl.clientWidth;
+      headerEl.style.paddingRight = width > 0 ? `${width}px` : '';
+    };
+
+    updateHeaderPadding();
+
+    const observer = new ResizeObserver(updateHeaderPadding);
+    observer.observe(scrollEl);
+    if (rowsRef.current) {
+      observer.observe(rowsRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const virtualizer = useVirtualizer({
     count: tracks.length,
@@ -109,6 +142,11 @@ export default function TrackListDefault(props: Props) {
     [onReorder, tracks],
   );
 
+  const virtualItems = virtualizer.getVirtualItems();
+  const isActiveTrackMounted =
+    activeTrackID != null &&
+    virtualItems.some((item) => tracks[item.index]?.id === activeTrackID);
+
   return (
     <DndContext
       onDragEnd={onDragEnd}
@@ -116,7 +154,7 @@ export default function TrackListDefault(props: Props) {
       modifiers={DND_MODIFIERS}
       sensors={sensors}
     >
-      <TrackListHeader sortable={!reorderable} />
+      <TrackListHeader ref={headerRef} sortable={!reorderable} />
 
       <Scrollable
         ref={innerScrollableRef}
@@ -125,11 +163,12 @@ export default function TrackListDefault(props: Props) {
         aria-multiselectable="true"
         aria-label={t`Track list`}
         aria-activedescendant={
-          activeTrackID != null ? `${listId}-${activeTrackID}` : undefined
+          isActiveTrackMounted ? `${listId}-${activeTrackID}` : undefined
         }
       >
         {/* The large inner element to hold all of the items */}
         <ul
+          ref={rowsRef}
           {...stylex.props(styles.rows)}
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -140,7 +179,7 @@ export default function TrackListDefault(props: Props) {
             strategy={verticalListSortingStrategy}
           >
             {/* Only the visible items in the virtualizer, manually positioned to be in view */}
-            {virtualizer.getVirtualItems().map((virtualItem) => {
+            {virtualItems.map((virtualItem) => {
               const track = tracks[virtualItem.index];
               return (
                 <TrackRow

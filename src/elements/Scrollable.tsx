@@ -49,10 +49,12 @@ const styles = stylex.create({
     inset: 0,
     pointerEvents: 'none',
     zIndex: 10,
-    boxShadow: {
+    borderWidth: '2px',
+    borderColor: 'var(--focus-color)',
+    borderStyle: {
       default: 'none',
-      [stylex.when.siblingBefore(':focus-visible')]:
-        'inset 0 0 0 2px var(--focus-color)',
+      [stylex.when.siblingBefore(':focus-visible')]: 'solid',
+      [stylex.when.siblingBefore(':has(a:focus-visible)')]: 'solid',
     },
   },
 });

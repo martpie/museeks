@@ -38,7 +38,6 @@ function findLink(
 export default function SideNav(props: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
 
   // Let's group the children by first character
   const groupedChildren = useMemo(() => {
@@ -52,14 +51,6 @@ export default function SideNav(props: Props) {
 
     return groups;
   }, [props.children]);
-
-  const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    const clickedLink = (event.target as HTMLElement).closest('a');
-    if (clickedLink !== null) {
-      activeLinkRef.current = clickedLink;
-      event.currentTarget.focus();
-    }
-  }, []);
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -85,12 +76,11 @@ export default function SideNav(props: Props) {
       }
 
       event.preventDefault();
+      event.stopPropagation();
 
-      const cached = activeLinkRef.current;
       const activeLink =
-        cached?.isConnected && cached.dataset.status === 'active'
-          ? cached
-          : listEl.querySelector<HTMLAnchorElement>('a[data-status="active"]');
+        (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]') ??
+        listEl.querySelector<HTMLAnchorElement>('a[data-status="active"]');
 
       let targetLink: HTMLAnchorElement | null = null;
       switch (event.key) {
@@ -119,10 +109,9 @@ export default function SideNav(props: Props) {
       }
 
       if (targetLink && targetLink !== activeLink) {
-        activeLinkRef.current = targetLink;
+        targetLink.focus();
         targetLink.click();
         targetLink.scrollIntoView({ block: 'nearest' });
-        event.currentTarget.focus();
       }
     },
     [],
@@ -136,9 +125,7 @@ export default function SideNav(props: Props) {
       </Flexbox>
       <Scrollable
         ref={scrollRef}
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
+        onKeyDownCapture={onKeyDown}
         xstyle={styles.scrollable}
       >
         <NavigationMenu.Root orientation="vertical" aria-label={props.title}>

@@ -257,7 +257,7 @@ msgstr "取消"
 msgid "Remove"
 msgstr "移除"
 
-#: src/components/TrackListDefault.tsx:126
+#: src/components/TrackListDefault.tsx:164
 #: src/components/TrackListGrouped.tsx:67
 msgid "Track list"
 msgstr ""
@@ -269,30 +269,30 @@ msgstr ""
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# 首音轨} other {# 首音轨}}"
 
-#: src/components/TrackListHeader.tsx:17
+#: src/components/TrackListHeader.tsx:19
 msgid "Track list sorting options"
 msgstr ""
 
-#: src/components/TrackListHeader.tsx:26
+#: src/components/TrackListHeader.tsx:28
 #: src/routes/tracks.$trackID.tsx:88
 msgid "Title"
 msgstr "标题"
 
-#: src/components/TrackListHeader.tsx:31
+#: src/components/TrackListHeader.tsx:33
 #: src/routes/tracks.$trackID.tsx:241
 msgid "Duration"
 msgstr "时长"
 
-#: src/components/TrackListHeader.tsx:36
+#: src/components/TrackListHeader.tsx:38
 msgid "Artist"
 msgstr "艺术家"
 
-#: src/components/TrackListHeader.tsx:41
+#: src/components/TrackListHeader.tsx:43
 #: src/routes/tracks.$trackID.tsx:99
 msgid "Album"
 msgstr "专辑"
 
-#: src/components/TrackListHeader.tsx:46
+#: src/components/TrackListHeader.tsx:48
 #: src/routes/tracks.$trackID.tsx:139
 msgid "Genre"
 msgstr "流派"
