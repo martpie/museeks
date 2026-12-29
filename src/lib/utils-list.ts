@@ -120,6 +120,36 @@ export function listMouseSelect(
 }
 
 /**
+ * Selection persists across search filtering, so `activeID` (or earlier entries
+ * in `selection`) can disappear from `list`. Validating membership prevents a
+ * dangling `aria-activedescendant` and keeps `Enter` from passing an absent ID
+ * to `player.start`.
+ */
+export function resolveActiveItemID(
+  list: readonly ListItem[],
+  selection: Set<string>,
+  activeID: string | null,
+): string | null {
+  if (selection.size === 0 || list.length === 0) {
+    return null;
+  }
+
+  const indexById = getIndexById(list);
+
+  if (activeID != null && selection.has(activeID) && indexById.has(activeID)) {
+    return activeID;
+  }
+
+  for (const id of selection) {
+    if (indexById.has(id)) {
+      return id;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Data agnostic super-function able to retrieve the right user-selection based
  * on a list of item, and a * keyboard * event. Immutable.
  *  - shift: will progressively add tracks to the selection as they key event is
@@ -131,10 +161,19 @@ export function listKeyboardSelect(
   selection: Set<string>,
   // The keyboard event
   event: KeyboardEvent,
+  // Unmodified arrows step from the announced active item rather than selection
+  // bounds so upward range selection (e.g. End -> Shift+Home) + ArrowDown stays
+  // near the top instead of jumping to the end of the selection
+  activeID: string | null = null,
 ): [Set<string>, scrollIndex: number | null] {
   if (list.length === 0) {
     return [selection, null];
   }
+
+  const activeIndex =
+    activeID != null && selection.has(activeID)
+      ? (getIndexById(list).get(activeID) ?? -1)
+      : -1;
 
   switch (event.key) {
     case 'a':
@@ -147,12 +186,12 @@ export function listKeyboardSelect(
 
     case 'ArrowUp': {
       event.preventDefault();
-      const [firstSelectedTrackIndex] = getSelectionBounds(list, selection);
+      const baseIndex =
+        !event.shiftKey && activeIndex !== -1
+          ? activeIndex
+          : getSelectionBounds(list, selection)[0];
 
-      const addedIndex =
-        firstSelectedTrackIndex === -1
-          ? 0
-          : Math.max(0, firstSelectedTrackIndex - 1);
+      const addedIndex = baseIndex === -1 ? 0 : Math.max(0, baseIndex - 1);
 
       // Add to the selection if shift key is pressed
       const newSelected = event.shiftKey
@@ -164,9 +203,12 @@ export function listKeyboardSelect(
 
     case 'ArrowDown': {
       event.preventDefault();
-      const [, lastSelectedTrackIndex] = getSelectionBounds(list, selection);
+      const baseIndex =
+        !event.shiftKey && activeIndex !== -1
+          ? activeIndex
+          : getSelectionBounds(list, selection)[1];
 
-      const addedIndex = Math.min(list.length - 1, lastSelectedTrackIndex + 1);
+      const addedIndex = Math.min(list.length - 1, baseIndex + 1);
 
       // Add to the selection if shift key is pressed
       const newSelected = event.shiftKey

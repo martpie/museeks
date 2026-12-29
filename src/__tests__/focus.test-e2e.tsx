@@ -119,13 +119,14 @@ test('Focus styles only appear on keyboard navigation, not mouse clicks', async 
   expect(libraryLink.element().matches(':focus-visible')).toBe(false);
   expect(getComputedStyle(libraryLink.element()).outlineStyle).toBe('none');
 
-  // Keyboard Tab from Library link -> Artists link shows focus-visible outline
+  // Keyboard Tab from Library link -> Artists link shows inset focus-visible outline
   await userEvent.tab();
   const artistsLinkEl = getMainNavigation()
     .getByRole('link', { name: 'Artists' })
     .element();
   expect(artistsLinkEl.matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(artistsLinkEl).outlineStyle).toBe('solid');
+  expect(getComputedStyle(artistsLinkEl).outlineOffset).toBe('-2px');
 });
 
 test('TrackList is a single tab stop with inset focus ring and ARIA active descendant', async () => {
@@ -317,4 +318,82 @@ test('SideNav is a single tab stop with inset focus ring and arrow-key navigatio
   // Pressing Tab once moves straight from the active sidebar link to the TrackList
   await userEvent.tab();
   expect(document.activeElement).toBe(getTrackList().element());
+});
+
+test('TrackList avoids stale active descendant, selection-bound jumps, and hijacking PlayingIndicator Enter', async () => {
+  await setupScannedLibrary();
+
+  const listbox = getTrackList();
+  const listboxEl = listbox.element();
+  const firstTrack = getTrackAt(0);
+  const secondTrack = getTrackAt(1);
+  const thirdTrack = getTrackAt(2);
+
+  // Without activeID-based arrow navigation, ArrowDown after an upward range
+  // selection jumps to the bottom bound instead of following aria-activedescendant
+  await firstTrack.click();
+  await userEvent.keyboard('[End]');
+  await expect.element(thirdTrack).toHaveAttribute('aria-selected', 'true');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    thirdTrack.element().id,
+  );
+
+  await userEvent.keyboard('{Shift>}[Home]{/Shift}');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    firstTrack.element().id,
+  );
+
+  await userEvent.keyboard('[ArrowDown]');
+  await expect.element(secondTrack).toHaveAttribute('aria-selected', 'true');
+  await expect.element(firstTrack).toHaveAttribute('aria-selected', 'false');
+  await expect.element(thirdTrack).toHaveAttribute('aria-selected', 'false');
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    secondTrack.element().id,
+  );
+
+  // Selection survives search filtering; without membership validation,
+  // filtering out the active track leaves aria-activedescendant dangling and
+  // makes Enter a no-op because player.start rejects absent IDs
+  await userEvent.keyboard('[End]');
+  await userEvent.keyboard('{Shift>}[Home]{/Shift}');
+  const filteredTrackTitle = secondTrack
+    .element()
+    .textContent?.includes('Majestic')
+    ? 'Majestic'
+    : 'Romantic';
+
+  const searchInput = page.getByRole('textbox', { name: 'Search library' });
+  await searchInput.fill(filteredTrackTitle);
+
+  const visibleTrack = getTrackAt(0);
+  await expect.element(visibleTrack).toBeVisible();
+  expect(listboxEl.getAttribute('aria-activedescendant')).toBe(
+    visibleTrack.element().id,
+  );
+
+  listboxEl.focus();
+  await userEvent.keyboard('[Enter]');
+  await expect
+    .element(page.getByRole('banner'))
+    .toMatchTextContent(filteredTrackTitle);
+
+  // PlayingIndicator is mouse-focusable (tabIndex=-1) inside the listbox;
+  // TrackList must not intercept Enter on it and restart playback
+  const { default: player } = await import('../lib/player');
+  const startSpy = vi.spyOn(player, 'start');
+  const playPauseSpy = vi.spyOn(player, 'playPause');
+
+  const playingIndicatorButton = listbox.getByRole('button');
+  await expect.element(playingIndicatorButton).toBeVisible();
+  await playingIndicatorButton.click();
+  expect(document.activeElement).toBe(playingIndicatorButton.element());
+  playPauseSpy.mockClear();
+  startSpy.mockClear();
+
+  await userEvent.keyboard('[Enter]');
+  expect(playPauseSpy).toHaveBeenCalledTimes(1);
+  expect(startSpy).not.toHaveBeenCalled();
+
+  startSpy.mockRestore();
+  playPauseSpy.mockRestore();
 });
