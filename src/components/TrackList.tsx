@@ -94,6 +94,12 @@ export default function TrackList(props: Props) {
   const { t } = useLingui();
 
   const [selectedTracks, setSelectedTracks] = useState<Set<string>>(new Set());
+  const [activeTrackID, setActiveTrackID] = useState<string | null>(null);
+
+  const resolvedActiveTrackID =
+    activeTrackID != null && selectedTracks.has(activeTrackID)
+      ? activeTrackID
+      : (selectedTracks.values().next().value ?? null);
 
   const navigate = useNavigate();
   const invalidate = useInvalidate();
@@ -158,25 +164,21 @@ export default function TrackList(props: Props) {
    */
   const onKeyEvent = useCallback(
     (event: KeyboardEvent) => {
-      // Prevent this from happening when the focus is outside of the track list
-      const firstSelectedTrackIndex = tracks.findIndex((track) =>
-        selectedTracks.has(track.id),
-      );
-
-      if (event.key === 'Enter') {
-        // Let interactive elements (e.g. header sort buttons) handle Enter natively
-        const target = event.target as HTMLElement;
-        if (target.closest('button, a, [role="button"]') !== null) {
-          return;
-        }
-        event.preventDefault();
-        // Start playback at first select track location
-        if (firstSelectedTrackIndex !== -1) {
-          onPlaybackStart(tracks[firstSelectedTrackIndex].id);
-        }
+      // Only handle list navigation when focus is inside the listbox (not header sort buttons)
+      const target = event.target as HTMLElement;
+      if (target.closest('[role="listbox"]') === null) {
+        return;
       }
 
-      // Handle cmd+A, arrow up and down
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (resolvedActiveTrackID != null) {
+          onPlaybackStart(resolvedActiveTrackID);
+        }
+        return;
+      }
+
+      // Handle cmd+A, arrow up/down, Home/End
       const [newSelection, scrollIndex] = listKeyboardSelect(
         tracks,
         selectedTracks,
@@ -185,10 +187,17 @@ export default function TrackList(props: Props) {
 
       setSelectedTracks(newSelection);
       if (scrollIndex != null) {
+        setActiveTrackID(tracks[scrollIndex].id);
         virtualizer?.scrollToIndex(scrollIndex);
       }
     },
-    [selectedTracks, tracks, virtualizer, onPlaybackStart],
+    [
+      selectedTracks,
+      resolvedActiveTrackID,
+      tracks,
+      virtualizer,
+      onPlaybackStart,
+    ],
   );
 
   /**
@@ -203,6 +212,7 @@ export default function TrackList(props: Props) {
       if (event.type === 'click') {
         if (isKeyWithoutModifiers(event)) {
           setSelectedTracks(new Set([trackID]));
+          setActiveTrackID(trackID);
         }
         return;
       }
@@ -210,12 +220,20 @@ export default function TrackList(props: Props) {
       // To allow selection drag-and-drop, we need to prevent track selection
       // when selection a track that is already selected
       if (isKeyWithoutModifiers(event) && selectedTracks.has(trackID)) {
+        setActiveTrackID(trackID);
         return;
       }
 
-      setSelectedTracks(
-        listMouseSelect(tracks, selectedTracks, trackID, event),
+      const newSelection = listMouseSelect(
+        tracks,
+        selectedTracks,
+        trackID,
+        event,
       );
+      setSelectedTracks(newSelection);
+      if (newSelection.has(trackID)) {
+        setActiveTrackID(trackID);
+      }
     },
     [tracks, selectedTracks],
   );
@@ -420,6 +438,29 @@ export default function TrackList(props: Props) {
     ],
   );
 
+  const onContainerContextMenu = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        event.defaultPrevented ||
+        event.button === 2 ||
+        resolvedActiveTrackID == null ||
+        (event.target as HTMLElement).getAttribute('role') !== 'listbox'
+      ) {
+        return;
+      }
+
+      const activeIndex = tracks.findIndex(
+        (track) => track.id === resolvedActiveTrackID,
+      );
+      if (activeIndex !== -1) {
+        void onContextMenu(event, resolvedActiveTrackID, activeIndex).catch(
+          logAndNotifyError,
+        );
+      }
+    },
+    [onContextMenu, resolvedActiveTrackID, tracks],
+  );
+
   const rowHeight =
     tracksDensity === 'compact' ? ROW_HEIGHT_COMPACT : ROW_HEIGHT;
 
@@ -428,6 +469,7 @@ export default function TrackList(props: Props) {
       ref={containerRef}
       {...stylex.props(styles.trackList)}
       data-museeks-list
+      onContextMenu={onContainerContextMenu}
     >
       <Keybinding
         target={containerRef}
@@ -440,6 +482,7 @@ export default function TrackList(props: Props) {
           tracks={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
+          activeTrackID={resolvedActiveTrackID}
           reorderable={reorderable}
           initialOffset={getScrollPosition()}
           onReorder={onReorder}
@@ -454,6 +497,7 @@ export default function TrackList(props: Props) {
           trackGroups={data}
           rowHeight={rowHeight}
           selectedTracks={selectedTracks}
+          activeTrackID={resolvedActiveTrackID}
           initialOffset={getScrollPosition()}
           showArtistInTitle={showArtistInTitle || undefined}
           onTrackSelect={onTrackSelect}

@@ -1,9 +1,10 @@
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import * as stylex from '@stylexjs/stylex';
 import { groupBy } from 'lodash-es';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import Flexbox from '../elements/Flexbox';
+import Scrollable from '../elements/Scrollable';
 import { stripAccents } from '../lib/utils-library';
 import type { SideNavLinkProps } from './SideNavLink';
 
@@ -14,7 +15,30 @@ type Props = {
   bottomContent?: React.ReactNode;
 };
 
+function findLink(
+  start: Element | null,
+  direction: 'next' | 'prev',
+): HTMLAnchorElement | null {
+  let item = start;
+
+  while (item) {
+    const link = item.querySelector<HTMLAnchorElement>('a[href]');
+    if (link) {
+      return link;
+    }
+    item =
+      direction === 'next'
+        ? item.nextElementSibling
+        : item.previousElementSibling;
+  }
+
+  return null;
+}
+
 export default function SideNav(props: Props) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
   // Let's group the children by first character
   const groupedChildren = useMemo(() => {
     const groups = groupBy(props.children, (child) => {
@@ -28,31 +52,102 @@ export default function SideNav(props: Props) {
     return groups;
   }, [props.children]);
 
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (
+        (event.target as HTMLElement).closest('input, textarea, select') !==
+        null
+      ) {
+        return;
+      }
+
+      if (
+        event.key !== 'ArrowDown' &&
+        event.key !== 'ArrowUp' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      ) {
+        return;
+      }
+
+      const listEl = listRef.current;
+      if (!listEl) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const activeLink =
+        (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]') ??
+        listEl.querySelector<HTMLAnchorElement>('a[data-status="active"]');
+
+      let targetLink: HTMLAnchorElement | null = null;
+      switch (event.key) {
+        case 'ArrowDown':
+          targetLink = activeLink
+            ? findLink(
+                activeLink.parentElement?.nextElementSibling ?? null,
+                'next',
+              )
+            : findLink(listEl.firstElementChild, 'next');
+          break;
+        case 'ArrowUp':
+          targetLink = activeLink
+            ? findLink(
+                activeLink.parentElement?.previousElementSibling ?? null,
+                'prev',
+              )
+            : findLink(listEl.firstElementChild, 'next');
+          break;
+        case 'Home':
+          targetLink = findLink(listEl.firstElementChild, 'next');
+          break;
+        case 'End':
+          targetLink = findLink(listEl.lastElementChild, 'prev');
+          break;
+      }
+
+      if (targetLink && targetLink !== activeLink) {
+        targetLink.focus();
+        targetLink.click();
+        targetLink.scrollIntoView({ block: 'nearest' });
+      }
+    },
+    [],
+  );
+
   return (
     <div {...stylex.props(styles.nav)} data-museeks-list>
       <Flexbox gap={8} align="center" xstyle={styles.header}>
         <h4 {...stylex.props(styles.title)}>{props.title}</h4>
         <div {...stylex.props(styles.actions)}>{props.actions}</div>
       </Flexbox>
-      <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
-        <NavigationMenu.List {...stylex.props(styles.content)}>
-          {Object.entries(groupedChildren).map(([letter, children]) => {
-            return (
-              <React.Fragment key={letter}>
-                <h5 {...stylex.props(styles.letter)}>{letter}</h5>
-                <div {...stylex.props(styles.items)}>{children}</div>
-              </React.Fragment>
-            );
-          })}
-          {props.bottomContent && (
-            <>
-              {/** should probably be a prop */}
-              <div {...stylex.props(styles.letter)}>///</div>
-              {props.bottomContent}
-            </>
-          )}
-        </NavigationMenu.List>
-      </NavigationMenu.Root>
+      <Scrollable
+        ref={scrollRef}
+        onKeyDownCapture={onKeyDown}
+        xstyle={styles.scrollable}
+      >
+        <NavigationMenu.Root orientation="vertical" aria-label={props.title}>
+          <NavigationMenu.List ref={listRef} {...stylex.props(styles.content)}>
+            {Object.entries(groupedChildren).map(([letter, children]) => {
+              return (
+                <React.Fragment key={letter}>
+                  <h5 {...stylex.props(styles.letter)}>{letter}</h5>
+                  {children}
+                </React.Fragment>
+              );
+            })}
+            {props.bottomContent && (
+              <>
+                {/** should probably be a prop */}
+                <div {...stylex.props(styles.letter)}>///</div>
+                {props.bottomContent}
+              </>
+            )}
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      </Scrollable>
     </div>
   );
 }
@@ -67,16 +162,15 @@ const styles = stylex.create({
     borderRightStyle: 'solid',
     borderRightColor: 'var(--border-color)',
     backgroundColor: 'var(--sidebar-bg)',
-    maxHeight: '100%',
-    overflowY: 'auto',
+    height: '100%',
     position: 'relative',
-    top: 0,
   },
   header: {
-    zIndex: 10,
-    position: 'sticky',
-    top: 0,
+    flexShrink: 0,
     backgroundColor: 'var(--sidebar-bg)',
+  },
+  scrollable: {
+    scrollPaddingTop: '28px',
   },
   actions: {
     alignItems: 'stretch',
@@ -105,18 +199,18 @@ const styles = stylex.create({
   letter: {
     display: 'block',
     margin: 0,
+    marginTop: {
+      default: '12px',
+      ':first-child': 0,
+    },
     fontSize: 'inherit',
     paddingBlock: '8px',
     paddingInline: '12px',
     textTransform: 'uppercase',
     fontWeight: 'bolder',
     position: 'sticky',
-    top: '32px',
+    top: 0,
     backgroundColor: 'var(--sidebar-bg)',
     color: 'var(--text-muted)',
-  },
-  items: {
-    display: 'block',
-    marginBottom: '12px',
   },
 });

@@ -114,8 +114,14 @@ const styles = stylex.create({
   sortable: {
     backgroundColor: {
       default: 'transparent',
-      ':focus': 'rgba(0 0 0 / 0.025)',
+      ':focus-visible': 'rgba(0 0 0 / 0.025)',
       ':active': 'rgba(0 0 0 / 0.04)',
+    },
+    outlineOffset: {
+      ':focus-visible': '-2px',
+    },
+    borderRadius: {
+      ':focus-visible': 0,
     },
   },
   icon: {

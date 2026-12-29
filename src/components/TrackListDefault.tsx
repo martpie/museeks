@@ -31,6 +31,7 @@ type Props = {
   tracks: Track[];
   reorderable?: boolean;
   selectedTracks: Set<string>;
+  activeTrackID: string | null;
   initialOffset: number;
   rowHeight: number;
   onReorder?: (tracks: Track[]) => void;
@@ -42,6 +43,7 @@ export default function TrackListDefault(props: Props) {
     tracks,
     reorderable,
     selectedTracks,
+    activeTrackID,
     initialOffset,
     rowHeight,
     onReorder,
@@ -51,6 +53,7 @@ export default function TrackListDefault(props: Props) {
   } = props;
 
   const { t } = useLingui();
+  const listId = useId();
 
   const trackPlayingID = usePlayingTrackID();
   const innerScrollableRef = useRef<HTMLDivElement>(null);
@@ -59,7 +62,6 @@ export default function TrackListDefault(props: Props) {
     count: tracks.length,
     initialOffset,
     overscan: 20,
-    scrollPaddingEnd: 22, // Height of the track list header
     getScrollElement: () => innerScrollableRef.current,
     estimateSize: () => rowHeight,
     getItemKey: (index) => tracks[index].id,
@@ -107,6 +109,11 @@ export default function TrackListDefault(props: Props) {
     [onReorder, tracks],
   );
 
+  const virtualItems = virtualizer.getVirtualItems();
+  const isActiveTrackMounted =
+    activeTrackID != null &&
+    virtualItems.some((item) => tracks[item.index]?.id === activeTrackID);
+
   return (
     <DndContext
       onDragEnd={onDragEnd}
@@ -114,14 +121,21 @@ export default function TrackListDefault(props: Props) {
       modifiers={DND_MODIFIERS}
       sensors={sensors}
     >
-      <Scrollable ref={innerScrollableRef}>
-        <TrackListHeader sortable={!reorderable} />
+      <TrackListHeader sortable={!reorderable} />
 
+      <Scrollable
+        ref={innerScrollableRef}
+        xstyle={styles.scrollable}
+        role="listbox"
+        tabIndex={0}
+        aria-multiselectable="true"
+        aria-label={t`Track list`}
+        aria-activedescendant={
+          isActiveTrackMounted ? `${listId}-${activeTrackID}` : undefined
+        }
+      >
         {/* The large inner element to hold all of the items */}
         <ul
-          role="listbox"
-          aria-multiselectable="true"
-          aria-label={t`Track list`}
           {...stylex.props(styles.rows)}
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -132,15 +146,17 @@ export default function TrackListDefault(props: Props) {
             strategy={verticalListSortingStrategy}
           >
             {/* Only the visible items in the virtualizer, manually positioned to be in view */}
-            {virtualizer.getVirtualItems().map((virtualItem) => {
+            {virtualItems.map((virtualItem) => {
               const track = tracks[virtualItem.index];
               return (
                 <TrackRow
                   key={virtualItem.key}
+                  id={`${listId}-${track.id}`}
                   selected={selectedTracks.has(track.id)}
                   track={track}
                   isPlaying={trackPlayingID === track.id}
                   index={virtualItem.index}
+                  totalTracks={tracks.length}
                   onTrackSelect={onTrackSelect}
                   onContextMenu={onContextMenu}
                   onPlaybackStart={onPlaybackStart}
@@ -172,6 +188,9 @@ export default function TrackListDefault(props: Props) {
 }
 
 const styles = stylex.create({
+  scrollable: {
+    scrollbarGutter: 'stable',
+  },
   rows: {
     width: '100%',
     position: 'relative',

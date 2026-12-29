@@ -139,7 +139,7 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderColor: {
       default: 'var(--border-color-softer)',
-      ':focus': 'var(--main-color)',
+      ':focus-visible': 'var(--main-color)',
     },
     borderRadius: 'var(--border-radius)',
     padding: '8px',
@@ -161,7 +161,7 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderColor: {
       default: 'var(--border-color-softer)',
-      ':focus': 'var(--main-color)',
+      ':focus-visible': 'var(--main-color)',
     },
     borderRadius: 'var(--border-radius)',
     padding: '8px',

@@ -21,10 +21,12 @@ export type TrackRowEvents = {
 };
 
 type Props = {
+  id?: string;
   selected: boolean;
   hasSelectedAbove?: boolean;
   track: Track;
   index: number;
+  totalTracks?: number;
   isPlaying?: boolean;
   draggable?: boolean;
   simplified?: boolean;
@@ -34,8 +36,10 @@ type Props = {
 
 export default function TrackRow(props: Props) {
   const {
+    id,
     track,
     index,
+    totalTracks,
     selected,
     draggable,
     onTrackSelect,
@@ -70,9 +74,12 @@ export default function TrackRow(props: Props) {
   const isDropAbove = isOver && overIndex < activeIndex;
   const isDropBelow = isOver && overIndex > activeIndex;
 
+  const { tabIndex: _tabIndex, ...sortableAttributes } = attributes;
+
   return (
-    // oxlint-disable-next-line jsx_a11y/click-events-have-key-events - given by ...listeners
+    // oxlint-disable-next-line jsx_a11y/click-events-have-key-events - handled by parent listbox
     <li
+      id={id}
       onDoubleClick={() => onPlaybackStart(track.id)}
       onMouseDown={(e) => onTrackSelect(e, track.id, index)}
       onClick={(e) => onTrackSelect(e, track.id, index)}
@@ -82,10 +89,12 @@ export default function TrackRow(props: Props) {
       // dnd-related props:
       ref={setNodeRef}
       {...listeners}
-      {...attributes}
+      {...sortableAttributes}
       // accessibility
       aria-disabled="false" // required
       aria-selected={selected}
+      aria-setsize={totalTracks}
+      aria-posinset={totalTracks != null ? index + 1 : undefined}
       role="option" // technically already given by attributes, but that'll make the linter happy
       // styles
       {...stylex.props(

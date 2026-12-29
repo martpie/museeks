@@ -29,7 +29,7 @@ export default function PlayingBarInfo(props: Props) {
           <strong {...stylex.props(styles.metadata, styles.metadataTitle)}>
             {trackPlaying.title}
           </strong>
-          <div {...stylex.props(styles.metadata)}>
+          <div {...stylex.props(styles.metadata, styles.metadataLinks)}>
             <Link
               inheritColor
               type="normal"
@@ -102,13 +102,12 @@ const styles = stylex.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 'auto',
-    whiteSpace: 'nowrap',
-    textOverflow: 'ellipsis',
-    overflow: 'hidden',
+    minWidth: 0,
     verticalAlign: 'middle',
     textAlign: 'center',
   },
   metadataTitle: {
+    display: 'block',
     fontWeight: 'var(--bold)',
     marginBottom: '2px',
   },
@@ -116,6 +115,11 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  },
+  metadataLinks: {
+    // Expand the overflow clipping box so the :focus-visible outline (2px + 1px offset) isn't clipped
+    padding: '4px',
+    margin: '-4px',
   },
   duration: {
     flexGrow: 0,

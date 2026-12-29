@@ -145,6 +145,8 @@ export default function SideNavLink(props: Props): React.ReactNode {
         render={(renderProps) => (
           <Link
             {...renderProps}
+            activeProps={{ tabIndex: 0 }}
+            inactiveProps={{ tabIndex: -1 }}
             onContextMenu={onContextMenu}
             onDoubleClick={onDoubleClick}
             draggable={false}
@@ -179,11 +181,20 @@ const styles = stylex.create({
       ':hover': 'var(--sidebar-item-active-bg)',
       '[data-status="active"]': 'var(--active-item-bg)',
     },
+    outline: {
+      ':focus-visible': 'none',
+    },
   },
   sideNavLinkInput: {
     appearance: 'none',
     borderWidth: 0,
     backgroundColor: 'var(--sidebar-item-active-bg)',
     height: '28px' /* Problem with inputs? */,
+    outlineOffset: {
+      ':focus-visible': '-2px',
+    },
+    borderRadius: {
+      ':focus-visible': 0,
+    },
   },
 });

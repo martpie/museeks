@@ -58,10 +58,10 @@ const styles = stylex.create({
     color: 'var(--tracks-header-color)',
     backgroundColor: 'var(--tracks-header-bg)',
     display: 'flex',
+    flexShrink: 0,
     width: '100%',
-    position: 'sticky',
-    top: 0,
-    zIndex: 5,
+    overflowY: 'auto',
+    scrollbarGutter: 'stable',
   },
   cellTrackPlaying: {
     width: '30px',

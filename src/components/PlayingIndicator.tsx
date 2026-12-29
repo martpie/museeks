@@ -33,7 +33,7 @@ export default function TrackPlayingIndicator() {
       onClick={() => player.playPause()}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      tabIndex={0}
+      tabIndex={-1}
       data-museeks-action
       {...stylex.props(styles.playingIndicator)}
     >
