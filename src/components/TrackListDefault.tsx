@@ -7,13 +7,7 @@ import {
 import { useLingui } from '@lingui/react/macro';
 import * as stylex from '@stylexjs/stylex';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import {
-  useCallback,
-  useId,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { useCallback, useId, useImperativeHandle, useRef } from 'react';
 import type React from 'react';
 
 import Scrollable from '../elements/Scrollable';
@@ -62,34 +56,7 @@ export default function TrackListDefault(props: Props) {
   const listId = useId();
 
   const trackPlayingID = usePlayingTrackID();
-  const headerRef = useRef<HTMLDivElement>(null);
   const innerScrollableRef = useRef<HTMLDivElement>(null);
-  const rowsRef = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    const scrollEl = innerScrollableRef.current;
-    const headerEl = headerRef.current;
-    if (!scrollEl || !headerEl) {
-      return;
-    }
-
-    const updateHeaderPadding = () => {
-      const width = scrollEl.offsetWidth - scrollEl.clientWidth;
-      headerEl.style.paddingRight = width > 0 ? `${width}px` : '';
-    };
-
-    updateHeaderPadding();
-
-    const observer = new ResizeObserver(updateHeaderPadding);
-    observer.observe(scrollEl);
-    if (rowsRef.current) {
-      observer.observe(rowsRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
 
   const virtualizer = useVirtualizer({
     count: tracks.length,
@@ -154,10 +121,11 @@ export default function TrackListDefault(props: Props) {
       modifiers={DND_MODIFIERS}
       sensors={sensors}
     >
-      <TrackListHeader ref={headerRef} sortable={!reorderable} />
+      <TrackListHeader sortable={!reorderable} />
 
       <Scrollable
         ref={innerScrollableRef}
+        xstyle={styles.scrollable}
         role="listbox"
         tabIndex={0}
         aria-multiselectable="true"
@@ -168,7 +136,6 @@ export default function TrackListDefault(props: Props) {
       >
         {/* The large inner element to hold all of the items */}
         <ul
-          ref={rowsRef}
           {...stylex.props(styles.rows)}
           style={{
             height: `${virtualizer.getTotalSize()}px`,
@@ -221,6 +188,9 @@ export default function TrackListDefault(props: Props) {
 }
 
 const styles = stylex.create({
+  scrollable: {
+    scrollbarGutter: 'stable',
+  },
   rows: {
     width: '100%',
     position: 'relative',
