@@ -13,17 +13,10 @@ vi.mock('../../lib/cover', () => ({
   getCoverUrl:
     vi.fn<
       (
-        path: string,
+        trackId: string,
         resolution?: coverModule.CoverResolution,
         version?: number,
       ) => string | null
-    >(),
-  getCoverPath:
-    vi.fn<
-      (
-        path: string,
-        resolution?: coverModule.CoverResolution,
-      ) => Promise<string | null>
     >(),
 }));
 
@@ -162,9 +155,27 @@ describe('Cover', () => {
 
     const firstImg = screen.getByRole('img', { name: 'Album cover' });
     await expect.element(firstImg).toBeVisible();
+    const firstImgElement = screen.container.querySelector('img');
+    expect(firstImgElement).not.toBeNull();
 
-    // Switch to another track with a cover: a visible cover stays rendered
-    // (no fade-in reset back to the note placeholder).
+    // Observe the DOM at the exact moment the incoming image is inserted:
+    // the outgoing <img> must remain the same connected, opaque DOM node (no
+    // remount and no flash back to the placeholder note while track 2 loads).
+    let keptOriginalNodeOpaqueDuringLoad = false;
+    const observer = new MutationObserver(() => {
+      const incoming = screen.container.querySelector(
+        `img[src="${VALID_IMAGE_URL_2}"]`,
+      );
+      if (
+        incoming !== null &&
+        firstImgElement?.isConnected &&
+        getComputedStyle(firstImgElement).opacity === '1'
+      ) {
+        keptOriginalNodeOpaqueDuringLoad = true;
+      }
+    });
+    observer.observe(screen.container, { childList: true, subtree: true });
+
     await screen.rerender(
       <I18nProvider i18n={i18n}>
         <div style={{ width: 128, height: 128 }}>
@@ -176,7 +187,9 @@ describe('Cover', () => {
     const secondImg = screen.getByRole('img', { name: 'Album cover' });
     await expect.element(secondImg).toHaveAttribute('src', VALID_IMAGE_URL_2);
     await expect.element(secondImg).toBeVisible();
-    await expect.element(secondImg).toHaveStyle({ transition: 'none' });
+    observer.disconnect();
+    expect(keptOriginalNodeOpaqueDuringLoad).toBe(true);
+    expect(firstImgElement?.isConnected).toBe(false);
 
     // Switching to a track with no cover drops back cleanly to the note placeholder.
     await screen.rerender(

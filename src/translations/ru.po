@@ -74,7 +74,7 @@ msgstr "Повтор"
 msgid "Shuffle"
 msgstr "Шафл"
 
-#: src/components/Cover.tsx:95
+#: src/components/Cover.tsx:104
 msgid "Album cover"
 msgstr "Обложка альбома"
 

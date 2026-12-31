@@ -39,8 +39,8 @@ const MAX_DECODE_DIMENSION: u32 = 16_384;
 const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
 const JPEG_QUALITY: u8 = 85;
 
-pub const DEFAULT_MAX_DISK_BYTES: u64 = 200 * 1024 * 1024;
-pub const DEFAULT_MAX_INDEX_ENTRIES: usize = 2_048;
+const DEFAULT_MAX_DISK_BYTES: u64 = 200 * 1024 * 1024;
+const DEFAULT_MAX_INDEX_ENTRIES: usize = 2_048;
 const EVICTION_CHECK_INTERVAL: usize = 64;
 const STALE_TMP_AGE: Duration = Duration::from_secs(60);
 
@@ -54,21 +54,21 @@ pub enum CoverResolution {
 }
 
 impl CoverResolution {
-    pub fn dir_name(self) -> &'static str {
+    fn dir_name(self) -> &'static str {
         match self {
             CoverResolution::Small => "small",
             CoverResolution::Default => "default",
         }
     }
 
-    pub fn max_dimension(self) -> u32 {
+    fn max_dimension(self) -> u32 {
         match self {
             CoverResolution::Small => 128,
             CoverResolution::Default => 512,
         }
     }
 
-    pub fn from_query_param(value: &str) -> Option<Self> {
+    fn from_query_param(value: &str) -> Option<Self> {
         match value {
             "small" => Some(CoverResolution::Small),
             "default" => Some(CoverResolution::Default),
@@ -542,7 +542,7 @@ impl CoverCache {
 }
 
 /// Compute a 32-character lowercase hex SHA-256 prefix for content addressing.
-pub fn content_hash(bytes: &[u8]) -> String {
+pub(crate) fn content_hash(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     let mut hex = String::with_capacity(32);
     for byte in &digest[..16] {
@@ -552,7 +552,7 @@ pub fn content_hash(bytes: &[u8]) -> String {
 }
 
 /// Extract embedded picture payloads from an audio file in preference order.
-pub fn extract_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
+fn extract_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
     let Ok(tagged_file) = Probe::open(track_path)
         .and_then(|p| p.options(ParseOptions::new().read_properties(false)).read())
     else {
@@ -586,7 +586,7 @@ pub fn extract_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
 
 /// Find valid external cover image files in the track's immediate directory only
 /// (case-insensitive names and extensions, deterministic preference order).
-pub fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
+pub(crate) fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
     let Some(entries) = track_path.parent().and_then(|d| fs::read_dir(d).ok()) else {
         return Vec::new();
     };
@@ -596,13 +596,17 @@ pub fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
         .filter_map(|entry| {
             let path = entry.path();
             let file_name = path.file_name()?.to_str()?;
-            if file_name.starts_with('.') || !path.is_file() {
+            if file_name.starts_with('.') {
                 return None;
             }
             let ext = path.extension()?.to_str()?.to_ascii_lowercase();
             let ext_rank = SUPPORTED_COVER_EXTENSIONS.iter().position(|&e| e == ext)?;
             let stem = path.file_stem()?.to_str()?.to_ascii_lowercase();
             let name_rank = SUPPORTED_COVER_NAMES.iter().position(|&n| n == stem)?;
+            // Only `stat` matching candidates instead of every audio file in the folder.
+            if !path.is_file() {
+                return None;
+            }
             Some((name_rank, ext_rank, file_name.to_ascii_lowercase(), path))
         })
         .collect();
@@ -613,7 +617,10 @@ pub fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
 
 /// Decode raw image bytes (format detected via magic bytes), downscale to fit within `resolution`
 /// preserving aspect ratio without upscaling, and encode as JPEG.
-pub fn encode_thumbnail_jpeg(raw_bytes: &[u8], resolution: CoverResolution) -> Option<Vec<u8>> {
+pub(crate) fn encode_thumbnail_jpeg(
+    raw_bytes: &[u8],
+    resolution: CoverResolution,
+) -> Option<Vec<u8>> {
     let mut reader = ImageReader::new(Cursor::new(raw_bytes))
         .with_guessed_format()
         .ok()?;

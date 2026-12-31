@@ -56,6 +56,17 @@ export default function Cover(props: Props) {
     );
   };
 
+  // Render outgoing and incoming covers in a single keyed list so React keeps
+  // the already-painted `<img>` DOM node mounted during track transitions
+  // instead of remounting and re-fetching it under `Cache-Control: no-store`.
+  const layers: Array<{ url: string; isCurrent: boolean }> = [];
+  if (previousSrc !== null) {
+    layers.push({ url: previousSrc, isCurrent: false });
+  }
+  if (shouldRenderCurrent) {
+    layers.push({ url: src, isCurrent: true });
+  }
+
   return (
     <div {...stylex.props(styles.aspectRatio)}>
       <div
@@ -70,45 +81,48 @@ export default function Cover(props: Props) {
         <div {...stylex.props(styles.note)}>
           <Icon name="musicalNotes" size={props.iconSize} />
         </div>
-        {previousSrc !== null && (
-          <img
-            src={previousSrc}
-            alt=""
-            draggable={false}
-            aria-hidden={true}
-            {...stylex.props(styles.image, styles.visible)}
-          />
-        )}
-        {shouldRenderCurrent && (
-          <img
-            key={src}
-            ref={(img) => {
-              if (
-                img?.complete &&
-                img.naturalWidth > 0 &&
-                display.src !== src
-              ) {
-                markLoaded(src);
+        {layers.map(({ url, isCurrent }) => {
+          const isVisible = !isCurrent || isCurrentLoaded;
+
+          return (
+            <img
+              key={url}
+              ref={
+                isCurrent
+                  ? (img) => {
+                      if (
+                        img?.complete &&
+                        img.naturalWidth > 0 &&
+                        display.src !== url
+                      ) {
+                        markLoaded(url);
+                      }
+                    }
+                  : undefined
               }
-            }}
-            src={src}
-            alt={t`Album cover`}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            aria-hidden={!isCurrentLoaded}
-            onLoad={() => markLoaded(src)}
-            onError={() => {
-              setFailedSrc(src);
-              setDisplay({ src: null, fadeIn: false });
-            }}
-            {...stylex.props(
-              styles.image,
-              isCurrentLoaded && styles.visible,
-              isCurrentLoaded && display.fadeIn && styles.fadeIn,
-            )}
-          />
-        )}
+              src={url}
+              alt={isCurrent ? t`Album cover` : ''}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              aria-hidden={!isCurrent || !isCurrentLoaded}
+              onLoad={isCurrent ? () => markLoaded(url) : undefined}
+              onError={
+                isCurrent
+                  ? () => {
+                      setFailedSrc(url);
+                      setDisplay({ src: null, fadeIn: false });
+                    }
+                  : undefined
+              }
+              {...stylex.props(
+                styles.image,
+                isVisible && styles.visible,
+                isCurrent && isCurrentLoaded && display.fadeIn && styles.fadeIn,
+              )}
+            />
+          );
+        })}
       </div>
     </div>
   );

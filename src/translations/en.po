@@ -74,7 +74,7 @@ msgstr "Repeat"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/components/Cover.tsx:95
+#: src/components/Cover.tsx:104
 msgid "Album cover"
 msgstr "Album cover"
 

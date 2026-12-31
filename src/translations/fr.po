@@ -74,7 +74,7 @@ msgstr "Lecture en boucle"
 msgid "Shuffle"
 msgstr "Lecture aléatoire"
 
-#: src/components/Cover.tsx:95
+#: src/components/Cover.tsx:104
 msgid "Album cover"
 msgstr "Couverture de l'album"
 

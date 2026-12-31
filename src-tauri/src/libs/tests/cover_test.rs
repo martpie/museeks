@@ -14,6 +14,7 @@ use crate::libs::cover::{
     CoverCache, CoverRequest, CoverResolution, content_hash, encode_thumbnail_jpeg,
     find_filesystem_covers, parse_cover_request,
 };
+use crate::libs::track::Track;
 
 fn make_image_bytes(width: u32, height: u32, color: [u8; 3], format: ImageFormat) -> Vec<u8> {
     let img = RgbImage::from_pixel(width, height, Rgb(color));
@@ -287,9 +288,10 @@ async fn cover_cache_evicts_oldest_files_and_supports_clear() {
     let cache = CoverCache::with_limits(cache_dir.path().to_path_buf(), 1, 16);
     assert!(!abandoned_tmp.exists());
 
-    let track = music_dir.path().join("song.mp3");
+    let track1 = music_dir.path().join("01.mp3");
+    let track2 = music_dir.path().join("02.mp3");
     write_mp3_with_pictures(
-        &track,
+        &track1,
         vec![
             Picture::unchecked(make_image_bytes(64, 64, [1, 2, 3], ImageFormat::Png))
                 .pic_type(PictureType::CoverFront)
@@ -297,32 +299,92 @@ async fn cover_cache_evicts_oldest_files_and_supports_clear() {
                 .build(),
         ],
     );
+    write_mp3_with_pictures(
+        &track2,
+        vec![
+            Picture::unchecked(make_image_bytes(64, 64, [200, 100, 50], ImageFormat::Png))
+                .pic_type(PictureType::CoverFront)
+                .mime_type(MimeType::Png)
+                .build(),
+        ],
+    );
 
-    let cached_path = cache
-        .get_cover_path("track-evict", track.clone(), CoverResolution::Small)
+    let older_path = cache
+        .get_cover_path("track-older", track1.clone(), CoverResolution::Small)
         .await
         .unwrap();
-    assert!(cached_path.is_file());
+    assert!(older_path.is_file());
 
-    // A fresh in-flight `.tmp` file must NOT be deleted during concurrent eviction.
+    // Advance mtime so the second thumbnail is strictly newer than the first.
+    thread::sleep(Duration::from_millis(20));
+
+    let newer_path = cache
+        .get_cover_path("track-newer", track2, CoverResolution::Small)
+        .await
+        .unwrap();
+    assert!(newer_path.is_file());
+    assert_ne!(older_path, newer_path);
+
+    let newer_len = fs::metadata(&newer_path).unwrap().len();
+    let older_len = fs::metadata(&older_path).unwrap().len();
+    // Budget fits the newer thumbnail alone (80% target >= newer_len) but not both combined.
+    let single_file_budget = ((newer_len.max(older_len) * 5) / 4) + 10;
+    assert!(single_file_budget < older_len + newer_len);
+
+    // Re-open with the tight budget to verify oldest-first eviction preserves the newer file
+    // while keeping fresh in-flight `.tmp` files intact.
+    let tight_cache = CoverCache::with_limits(cache_dir.path().to_path_buf(), single_file_budget, 16);
     let active_tmp = small_dir.join(".active.tmp");
     fs::write(&active_tmp, b"in-progress").unwrap();
 
-    cache.evict_if_needed();
+    tight_cache.evict_if_needed();
     assert!(active_tmp.exists());
-    assert!(!cached_path.exists());
+    assert!(!older_path.exists());
+    assert!(newer_path.exists());
 
     let _ = fs::remove_file(&active_tmp);
 
-    let repopulated = cache
-        .get_cover_path("track-evict", track, CoverResolution::Small)
+    let repopulated = tight_cache
+        .get_cover_path("track-older", track1, CoverResolution::Small)
         .await
         .unwrap();
     assert!(repopulated.is_file());
 
-    cache.clear_index();
+    tight_cache.clear_index();
     assert!(repopulated.is_file());
 
-    cache.clear_all();
+    tight_cache.clear_all();
     assert!(!repopulated.exists());
+    assert!(!newer_path.exists());
+}
+
+#[test]
+fn cover_cache_registers_ephemeral_tracks() {
+    let cache_dir = TempDir::new().unwrap();
+    let cache = CoverCache::new(cache_dir.path().to_path_buf());
+
+    let track = Track {
+        id: "ephemeral-track-1".to_string(),
+        path: "/tmp/opened-via-finder.mp3".to_string(),
+        title: "Opened".to_string(),
+        album: "Single".to_string(),
+        album_artist: "Artist".to_string(),
+        album_artist_sort: "Artist".to_string(),
+        artists: vec!["Artist".to_string()],
+        genres: vec![],
+        year: None,
+        duration: 120,
+        track_no: None,
+        track_of: None,
+        disk_no: None,
+        disk_of: None,
+        is_compilation: false,
+    };
+
+    assert_eq!(cache.cached_track_path(&track.id), None);
+    cache.register_ephemeral_tracks(&[track.clone()]);
+    assert_eq!(
+        cache.cached_track_path(&track.id),
+        Some(std::path::PathBuf::from("/tmp/opened-via-finder.mp3"))
+    );
 }

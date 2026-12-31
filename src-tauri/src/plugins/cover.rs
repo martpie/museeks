@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use log::debug;
+use log::{debug, warn};
 use tauri::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CACHE_CONTROL, CONTENT_TYPE};
 use tauri::http::{Method, Response, StatusCode};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -75,7 +75,19 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 })
                 .join("covers");
 
-            let cache = CoverCache::new(cache_dir);
+            let cache = CoverCache::new(cache_dir.clone());
+
+            // Allow `asset://` to serve cached thumbnails (for MediaSession artwork),
+            // since Linux/Flatpak cache directories live under leading-dot paths like `~/.cache`.
+            if let Err(err) = app_handle
+                .asset_protocol_scope()
+                .allow_directory(&cache_dir, true)
+            {
+                warn!(
+                    "Failed to allow cover cache directory {:?} in asset protocol scope: {}",
+                    cache_dir, err
+                );
+            }
 
             let startup_cache = cache.clone();
             std::thread::spawn(move || {
