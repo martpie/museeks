@@ -4,20 +4,22 @@ import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-react';
 
 import type { Track } from '../../generated/typings';
-import * as coverModule from '../../lib/cover';
+import CoverBridge, { type CoverResolution } from '../../lib/bridge-cover';
 import useLibraryStore from '../../lib/store';
 import { messages } from '../../translations/en.po';
 import Cover from '../Cover';
 
-vi.mock('../../lib/cover', () => ({
-  getCoverUrl:
-    vi.fn<
-      (
-        trackId: string,
-        resolution?: coverModule.CoverResolution,
-        version?: number,
-      ) => string | null
-    >(),
+vi.mock('../../lib/bridge-cover', () => ({
+  default: {
+    getUrl:
+      vi.fn<
+        (
+          trackID: string,
+          resolution?: CoverResolution,
+          version?: number,
+        ) => string | null
+      >(),
+  },
 }));
 
 const VALID_IMAGE_URL =
@@ -57,11 +59,11 @@ describe('Cover', () => {
     i18n.load('en', messages);
     i18n.activate('en');
     useLibraryStore.setState({ coverCacheVersion: 0 });
-    vi.mocked(coverModule.getCoverUrl).mockReset();
+    vi.mocked(CoverBridge.getUrl).mockReset();
   });
 
   test('renders image with lazy/async loading and reveals it on load', async () => {
-    vi.mocked(coverModule.getCoverUrl).mockReturnValue(VALID_IMAGE_URL);
+    vi.mocked(CoverBridge.getUrl).mockReturnValue(VALID_IMAGE_URL);
 
     const screen = await render(
       <I18nProvider i18n={i18n}>
@@ -76,11 +78,11 @@ describe('Cover', () => {
     await expect.element(img).toHaveAttribute('loading', 'lazy');
     await expect.element(img).toHaveAttribute('decoding', 'async');
     await expect.element(img).toHaveAttribute('aria-hidden', 'false');
-    expect(coverModule.getCoverUrl).toHaveBeenCalledWith('track-a', 'small', 0);
+    expect(CoverBridge.getUrl).toHaveBeenCalledWith('track-a', 'small', 0);
   });
 
   test('falls back cleanly to placeholder when image fails to load and recovers on track switch', async () => {
-    vi.mocked(coverModule.getCoverUrl).mockImplementation((id) =>
+    vi.mocked(CoverBridge.getUrl).mockImplementation((id) =>
       id === 'track-missing' ? '/non-existent-cover.jpg' : VALID_IMAGE_URL,
     );
 
@@ -135,7 +137,7 @@ describe('Cover', () => {
   });
 
   test('keeps the previous cover visible when switching tracks without flashing the note placeholder', async () => {
-    vi.mocked(coverModule.getCoverUrl).mockImplementation((id) => {
+    vi.mocked(CoverBridge.getUrl).mockImplementation((id) => {
       if (id === 'track-1') {
         return VALID_IMAGE_URL;
       }

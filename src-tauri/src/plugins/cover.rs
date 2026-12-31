@@ -24,7 +24,7 @@ async fn resolve_track_path<R: Runtime>(
     cache: &CoverCache,
     track_id: &str,
 ) -> Option<PathBuf> {
-    if let Some(path) = cache.cached_track_path(track_id) {
+    if let Some(path) = cache.get_cached_track_path(track_id) {
         return Some(path);
     }
 

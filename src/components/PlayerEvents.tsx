@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { usePlayerState } from '../hooks/usePlayer';
 import ConfigBridge from '../lib/bridge-config';
-import { getCoverPath } from '../lib/cover';
+import CoverBridge from '../lib/bridge-cover';
 import player from '../lib/player';
 import { goToPlayingTrack } from '../lib/queue-origin';
 import toastManager from '../lib/toast-manager';
@@ -60,7 +60,7 @@ function PlayerEvents() {
         return;
       }
 
-      const coverPath = await getCoverPath(track.id);
+      const coverPath = await CoverBridge.getPath(track.id);
 
       if (player.getTrack()?.id !== track.id) {
         return;

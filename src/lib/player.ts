@@ -5,7 +5,7 @@ import debounce from 'lodash-es/debounce';
 import type { Repeat, Track } from '../generated/typings';
 import type { QueueOrigin } from '../types/museeks';
 import ConfigBridge from './bridge-config';
-import { getCoverPath } from './cover';
+import CoverBridge from './bridge-cover';
 import { logAndNotifyError } from './utils';
 import { shuffleTracks } from './utils-player';
 
@@ -214,7 +214,7 @@ class Player extends EventEmitter<PlayerEvents> {
       return;
     }
 
-    const coverPath = await getCoverPath(track.id);
+    const coverPath = await CoverBridge.getPath(track.id);
 
     if (this.getTrack()?.id !== track.id) {
       return;

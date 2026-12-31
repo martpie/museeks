@@ -58,7 +58,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             if let Some(ref initial_tracks) = tracks
                 && let Some(cover_cache) = app_handle.try_state::<CoverCache>()
             {
-                cover_cache.register_ephemeral_tracks(initial_tracks);
+                cover_cache.register_opened_tracks(initial_tracks);
             }
             Ok(())
         })
@@ -198,7 +198,7 @@ fn send_queue_to_ui(app_handle: &AppHandle, maybe_tracks: Option<Vec<Track>>) {
 
     // Register opened tracks in CoverCache since file-associated tracks aren't in SQLite
     if let Some(cover_cache) = app_handle.try_state::<CoverCache>() {
-        cover_cache.register_ephemeral_tracks(&tracks);
+        cover_cache.register_opened_tracks(&tracks);
     }
 
     // This is for the `asset:` protocol to work, ensuring access to the files

@@ -109,14 +109,14 @@ pub fn parse_cover_request(
     })
 }
 
-type FileStamp = (Option<SystemTime>, u64);
+type FileSignature = (Option<SystemTime>, u64);
 
-fn stamp_blocking(path: &Path) -> Option<FileStamp> {
+fn get_file_signature_blocking(path: &Path) -> Option<FileSignature> {
     let meta = fs::metadata(path).ok()?;
     Some((meta.modified().ok(), meta.len()))
 }
 
-async fn stamp_async(path: &Path) -> Option<FileStamp> {
+async fn get_file_signature_async(path: &Path) -> Option<FileSignature> {
     let meta = tokio::fs::metadata(path).await.ok()?;
     Some((meta.modified().ok(), meta.len()))
 }
@@ -126,19 +126,19 @@ struct TrackCoverEntry {
     track_path: PathBuf,
     /// 32-char lowercase hex SHA-256 prefix of raw cover bytes, or `None` when no cover exists.
     hash: Option<String>,
-    track_stamp: FileStamp,
+    track_signature: FileSignature,
     /// Companion paths checked on demand via `stat`: the external cover file for filesystem
     /// hits, or the parent directory + any rejected cover candidates for negative entries.
-    watched: Vec<(PathBuf, FileStamp)>,
+    checked_files: Vec<(PathBuf, FileSignature)>,
 }
 
 impl TrackCoverEntry {
     async fn is_fresh(&self) -> bool {
-        if stamp_async(&self.track_path).await != Some(self.track_stamp) {
+        if get_file_signature_async(&self.track_path).await != Some(self.track_signature) {
             return false;
         }
-        for (path, expected) in &self.watched {
-            if stamp_async(path).await != Some(*expected) {
+        for (path, expected) in &self.checked_files {
+            if get_file_signature_async(path).await != Some(*expected) {
                 return false;
             }
         }
@@ -159,7 +159,7 @@ struct CoverCacheInner {
     max_index_entries: usize,
     index: Mutex<IndexMap<String, TrackCoverEntry>>,
     /// Paths for tracks opened via OS file associations (not stored in SQLite).
-    ephemeral_paths: RwLock<HashMap<String, PathBuf>>,
+    opened_track_paths: RwLock<HashMap<String, PathBuf>>,
     write_counter: AtomicUsize,
     decode_semaphore: Arc<Semaphore>,
 }
@@ -186,7 +186,7 @@ impl CoverCache {
                 max_disk_bytes,
                 max_index_entries: max_index_entries.max(1),
                 index: Mutex::new(IndexMap::new()),
-                ephemeral_paths: RwLock::new(HashMap::new()),
+                opened_track_paths: RwLock::new(HashMap::new()),
                 write_counter: AtomicUsize::new(0),
                 decode_semaphore: Arc::new(Semaphore::new(concurrency)),
             }),
@@ -226,10 +226,10 @@ impl CoverCache {
     }
 
     /// Register tracks opened outside the library DB (e.g. OS file associations).
-    pub fn register_ephemeral_tracks(&self, tracks: &[Track]) {
+    pub fn register_opened_tracks(&self, tracks: &[Track]) {
         let mut map = self
             .inner
-            .ephemeral_paths
+            .opened_track_paths
             .write()
             .unwrap_or_else(|err| err.into_inner());
         for track in tracks {
@@ -238,13 +238,13 @@ impl CoverCache {
     }
 
     /// Look up a track's filesystem path from memory without hitting SQLite.
-    pub fn cached_track_path(&self, track_id: &str) -> Option<PathBuf> {
+    pub fn get_cached_track_path(&self, track_id: &str) -> Option<PathBuf> {
         if let Some(entry) = self.lookup_index(track_id) {
             return Some(entry.track_path);
         }
         let map = self
             .inner
-            .ephemeral_paths
+            .opened_track_paths
             .read()
             .unwrap_or_else(|err| err.into_inner());
         map.get(track_id).cloned()
@@ -283,7 +283,7 @@ impl CoverCache {
     }
 
     /// Clear both the in-memory index and all cached thumbnails on disk.
-    pub fn clear_all(&self) {
+    pub fn reset(&self) {
         self.clear_index();
         for resolution in [CoverResolution::Small, CoverResolution::Default] {
             if let Ok(entries) = fs::read_dir(self.resolution_dir(resolution)) {
@@ -414,18 +414,18 @@ impl CoverCache {
         track_path: &Path,
         resolution: CoverResolution,
     ) -> Option<ResolvedCover> {
-        let track_stamp = stamp_blocking(track_path)?;
+        let track_signature = get_file_signature_blocking(track_path)?;
 
         // 1. Embedded artwork from the audio file's tags.
-        for raw_bytes in extract_embedded_covers(track_path) {
+        for raw_bytes in get_embedded_covers(track_path) {
             if let Some(resolved) = self.ensure_thumbnail_cached(&raw_bytes, resolution) {
                 self.insert_index(
                     track_id.to_string(),
                     TrackCoverEntry {
                         track_path: track_path.to_path_buf(),
                         hash: Some(resolved.hash.clone()),
-                        track_stamp,
-                        watched: Vec::new(),
+                        track_signature,
+                        checked_files: Vec::new(),
                     },
                 );
                 return Some(resolved);
@@ -433,17 +433,17 @@ impl CoverCache {
         }
 
         // 2. External cover files in the track's immediate directory.
-        let mut rejected_candidates: Vec<(PathBuf, FileStamp)> = Vec::new();
-        for cover_path in find_filesystem_covers(track_path) {
-            let Some(cover_stamp) = stamp_blocking(&cover_path) else {
+        let mut rejected_candidates: Vec<(PathBuf, FileSignature)> = Vec::new();
+        for cover_path in get_covers_from_dir(track_path) {
+            let Some(cover_signature) = get_file_signature_blocking(&cover_path) else {
                 continue;
             };
-            if cover_stamp.1 == 0 || cover_stamp.1 > MAX_COVER_FILE_BYTES {
-                rejected_candidates.push((cover_path, cover_stamp));
+            if cover_signature.1 == 0 || cover_signature.1 > MAX_COVER_FILE_BYTES {
+                rejected_candidates.push((cover_path, cover_signature));
                 continue;
             }
             let Ok(raw_bytes) = fs::read(&cover_path) else {
-                rejected_candidates.push((cover_path, cover_stamp));
+                rejected_candidates.push((cover_path, cover_signature));
                 continue;
             };
             if let Some(resolved) = self.ensure_thumbnail_cached(&raw_bytes, resolution) {
@@ -452,30 +452,30 @@ impl CoverCache {
                     TrackCoverEntry {
                         track_path: track_path.to_path_buf(),
                         hash: Some(resolved.hash.clone()),
-                        track_stamp,
-                        watched: vec![(cover_path, cover_stamp)],
+                        track_signature,
+                        checked_files: vec![(cover_path, cover_signature)],
                     },
                 );
                 return Some(resolved);
             }
-            rejected_candidates.push((cover_path, cover_stamp));
+            rejected_candidates.push((cover_path, cover_signature));
         }
 
         // 3. Negative cache entry; invalidated if the track, its parent directory, or any
         //    previously rejected external cover file is modified in place.
-        let mut watched = rejected_candidates;
+        let mut checked_files = rejected_candidates;
         if let Some(parent_dir) = track_path.parent()
-            && let Some(parent_stamp) = stamp_blocking(parent_dir)
+            && let Some(parent_signature) = get_file_signature_blocking(parent_dir)
         {
-            watched.push((parent_dir.to_path_buf(), parent_stamp));
+            checked_files.push((parent_dir.to_path_buf(), parent_signature));
         }
         self.insert_index(
             track_id.to_string(),
             TrackCoverEntry {
                 track_path: track_path.to_path_buf(),
                 hash: None,
-                track_stamp,
-                watched,
+                track_signature,
+                checked_files,
             },
         );
         None
@@ -497,7 +497,7 @@ impl CoverCache {
             });
         }
 
-        let jpeg_bytes = encode_thumbnail_jpeg(raw_bytes, resolution)?;
+        let jpeg_bytes = create_thumbnail(raw_bytes, resolution)?;
         if let Err(err) = self.write_thumbnail_atomic(&dest, &jpeg_bytes) {
             warn!("Failed to write cached cover thumbnail {:?}: {}", dest, err);
             return None;
@@ -552,7 +552,7 @@ pub(crate) fn content_hash(bytes: &[u8]) -> String {
 }
 
 /// Extract embedded picture payloads from an audio file in preference order.
-fn extract_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
+fn get_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
     let Ok(tagged_file) = Probe::open(track_path)
         .and_then(|p| p.options(ParseOptions::new().read_properties(false)).read())
     else {
@@ -586,7 +586,7 @@ fn extract_embedded_covers(track_path: &Path) -> Vec<Vec<u8>> {
 
 /// Find valid external cover image files in the track's immediate directory only
 /// (case-insensitive names and extensions, deterministic preference order).
-pub(crate) fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
+pub(crate) fn get_covers_from_dir(track_path: &Path) -> Vec<PathBuf> {
     let Some(entries) = track_path.parent().and_then(|d| fs::read_dir(d).ok()) else {
         return Vec::new();
     };
@@ -617,10 +617,7 @@ pub(crate) fn find_filesystem_covers(track_path: &Path) -> Vec<PathBuf> {
 
 /// Decode raw image bytes (format detected via magic bytes), downscale to fit within `resolution`
 /// preserving aspect ratio without upscaling, and encode as JPEG.
-pub(crate) fn encode_thumbnail_jpeg(
-    raw_bytes: &[u8],
-    resolution: CoverResolution,
-) -> Option<Vec<u8>> {
+pub(crate) fn create_thumbnail(raw_bytes: &[u8], resolution: CoverResolution) -> Option<Vec<u8>> {
     let mut reader = ImageReader::new(Cursor::new(raw_bytes))
         .with_guessed_format()
         .ok()?;

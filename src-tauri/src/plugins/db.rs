@@ -455,7 +455,7 @@ async fn reset<R: Runtime>(
     db.set_scan_version(CURRENT_SCAN_VERSION).await?;
 
     if let Some(cover_cache) = app_handle.try_state::<CoverCache>() {
-        cover_cache.clear_all();
+        cover_cache.reset();
     }
 
     Ok(())

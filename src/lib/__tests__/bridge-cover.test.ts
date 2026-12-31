@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
-import { getCoverPath, getCoverUrl } from '../cover';
+import CoverBridge from '../bridge-cover';
 
 const TRACK_ID = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -26,21 +26,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('getCoverUrl', () => {
+describe('CoverBridge.getUrl', () => {
   test('builds cover:// protocol URLs on macOS/Linux with optional resolution and cache-bust version', () => {
     stubTauriInternals('unix');
 
-    expect(getCoverUrl(TRACK_ID)).toBe(`cover://localhost/${TRACK_ID}`);
-    expect(getCoverUrl(TRACK_ID, 'default')).toBe(
+    expect(CoverBridge.getUrl(TRACK_ID)).toBe(`cover://localhost/${TRACK_ID}`);
+    expect(CoverBridge.getUrl(TRACK_ID, 'default')).toBe(
       `cover://localhost/${TRACK_ID}`,
     );
-    expect(getCoverUrl(TRACK_ID, 'small')).toBe(
+    expect(CoverBridge.getUrl(TRACK_ID, 'small')).toBe(
       `cover://localhost/${TRACK_ID}?resolution=small`,
     );
-    expect(getCoverUrl(TRACK_ID, 'default', 3)).toBe(
+    expect(CoverBridge.getUrl(TRACK_ID, 'default', 3)).toBe(
       `cover://localhost/${TRACK_ID}?v=3`,
     );
-    expect(getCoverUrl(TRACK_ID, 'small', 3)).toBe(
+    expect(CoverBridge.getUrl(TRACK_ID, 'small', 3)).toBe(
       `cover://localhost/${TRACK_ID}?resolution=small&v=3`,
     );
   });
@@ -48,23 +48,23 @@ describe('getCoverUrl', () => {
   test('builds http://cover.localhost URLs on Windows', () => {
     stubTauriInternals('windows');
 
-    expect(getCoverUrl(TRACK_ID, 'small')).toBe(
+    expect(CoverBridge.getUrl(TRACK_ID, 'small')).toBe(
       `http://cover.localhost/${TRACK_ID}?resolution=small`,
     );
   });
 
   test('returns null for empty track IDs', () => {
     stubTauriInternals('unix');
-    expect(getCoverUrl('')).toBeNull();
+    expect(CoverBridge.getUrl('')).toBeNull();
   });
 });
 
-describe('getCoverPath', () => {
+describe('CoverBridge.getPath', () => {
   test('invokes plugin:cover|get_cover_path with track ID and optional resolution', async () => {
     const invokeMock = stubTauriInternals('unix');
     invokeMock.mockResolvedValue('/tmp/cache/covers/default/abc123.jpg');
 
-    const defaultResult = await getCoverPath(TRACK_ID);
+    const defaultResult = await CoverBridge.getPath(TRACK_ID);
     expect(defaultResult).toBe('/tmp/cache/covers/default/abc123.jpg');
     expect(invokeMock).toHaveBeenCalledWith(
       'plugin:cover|get_cover_path',
@@ -72,7 +72,7 @@ describe('getCoverPath', () => {
       undefined,
     );
 
-    await getCoverPath(TRACK_ID, 'small');
+    await CoverBridge.getPath(TRACK_ID, 'small');
     expect(invokeMock).toHaveBeenCalledWith(
       'plugin:cover|get_cover_path',
       { id: TRACK_ID, resolution: 'small' },
@@ -83,7 +83,7 @@ describe('getCoverPath', () => {
   test('returns null without calling IPC for empty track IDs', async () => {
     const invokeMock = stubTauriInternals('unix');
 
-    const result = await getCoverPath('');
+    const result = await CoverBridge.getPath('');
 
     expect(result).toBeNull();
     expect(invokeMock).not.toHaveBeenCalled();

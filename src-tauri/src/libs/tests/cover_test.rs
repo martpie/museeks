@@ -11,8 +11,8 @@ use lofty::tag::{Tag, TagExt, TagType};
 use tempfile::TempDir;
 
 use crate::libs::cover::{
-    CoverCache, CoverRequest, CoverResolution, content_hash, encode_thumbnail_jpeg,
-    find_filesystem_covers, parse_cover_request,
+    CoverCache, CoverRequest, CoverResolution, content_hash, create_thumbnail, get_covers_from_dir,
+    parse_cover_request,
 };
 use crate::libs::track::Track;
 
@@ -77,7 +77,7 @@ fn parse_cover_request_handles_track_ids_and_queries() {
 }
 
 #[test]
-fn find_filesystem_covers_only_checks_immediate_dir_case_insensitively() {
+fn get_covers_from_dir_only_checks_immediate_dir_case_insensitively() {
     let dir = TempDir::new().unwrap();
     let track = dir.path().join("track.mp3");
     fs::write(&track, b"").unwrap();
@@ -92,7 +92,7 @@ fn find_filesystem_covers_only_checks_immediate_dir_case_insensitively() {
     fs::create_dir(dir.path().join("folder.png")).unwrap();
     fs::write(dir.path().join("back.jpg"), &png).unwrap();
 
-    assert!(find_filesystem_covers(&track).is_empty());
+    assert!(get_covers_from_dir(&track).is_empty());
 
     // Case-insensitive WebP and PNG candidates in immediate directory are returned in priority order.
     let album_png = dir.path().join("AlbumArt.PNG");
@@ -104,31 +104,32 @@ fn find_filesystem_covers_only_checks_immediate_dir_case_insensitively() {
     )
     .unwrap();
 
-    assert_eq!(find_filesystem_covers(&track), vec![cover_webp, album_png]);
+    assert_eq!(get_covers_from_dir(&track), vec![cover_webp, album_png]);
 }
 
 #[test]
-fn encode_thumbnail_jpeg_resizes_without_upscaling_and_handles_formats() {
+fn create_thumbnail_resizes_without_upscaling_and_handles_formats() {
     // Large rectangular PNG downscales preserving aspect ratio.
     let large_png = make_image_bytes(1000, 500, [200, 100, 50], ImageFormat::Png);
-    let sm = image::load_from_memory(&encode_thumbnail_jpeg(&large_png, CoverResolution::Small).unwrap())
-        .unwrap();
+    let sm =
+        image::load_from_memory(&create_thumbnail(&large_png, CoverResolution::Small).unwrap())
+            .unwrap();
     assert_eq!((sm.width(), sm.height()), (128, 64));
 
     let md =
-        image::load_from_memory(&encode_thumbnail_jpeg(&large_png, CoverResolution::Default).unwrap())
+        image::load_from_memory(&create_thumbnail(&large_png, CoverResolution::Default).unwrap())
             .unwrap();
     assert_eq!((md.width(), md.height()), (512, 256));
 
     // Small WebP image is not upscaled.
     let tiny_webp = make_image_bytes(48, 32, [10, 200, 30], ImageFormat::WebP);
     let tiny =
-        image::load_from_memory(&encode_thumbnail_jpeg(&tiny_webp, CoverResolution::Default).unwrap())
+        image::load_from_memory(&create_thumbnail(&tiny_webp, CoverResolution::Default).unwrap())
             .unwrap();
     assert_eq!((tiny.width(), tiny.height()), (48, 32));
 
     // Corrupt bytes return None cleanly.
-    assert!(encode_thumbnail_jpeg(b"not an image", CoverResolution::Small).is_none());
+    assert!(create_thumbnail(b"not an image", CoverResolution::Small).is_none());
 }
 
 #[tokio::test]
@@ -180,7 +181,10 @@ async fn cover_cache_deduplicates_identical_art_across_tracks() {
             .unwrap()
             .starts_with(&expected_hash)
     );
-    assert_eq!(cache.cached_track_path("track-1"), Some(track1.clone()));
+    assert_eq!(
+        cache.get_cached_track_path("track-1"),
+        Some(track1.clone())
+    );
 
     let sm_files: Vec<_> = fs::read_dir(cache_dir.path().join("small"))
         .unwrap()
@@ -353,18 +357,18 @@ async fn cover_cache_evicts_oldest_files_and_supports_clear() {
     tight_cache.clear_index();
     assert!(repopulated.is_file());
 
-    tight_cache.clear_all();
+    tight_cache.reset();
     assert!(!repopulated.exists());
     assert!(!newer_path.exists());
 }
 
 #[test]
-fn cover_cache_registers_ephemeral_tracks() {
+fn cover_cache_registers_opened_tracks() {
     let cache_dir = TempDir::new().unwrap();
     let cache = CoverCache::new(cache_dir.path().to_path_buf());
 
     let track = Track {
-        id: "ephemeral-track-1".to_string(),
+        id: "opened-track-1".to_string(),
         path: "/tmp/opened-via-finder.mp3".to_string(),
         title: "Opened".to_string(),
         album: "Single".to_string(),
@@ -381,10 +385,10 @@ fn cover_cache_registers_ephemeral_tracks() {
         is_compilation: false,
     };
 
-    assert_eq!(cache.cached_track_path(&track.id), None);
-    cache.register_ephemeral_tracks(&[track.clone()]);
+    assert_eq!(cache.get_cached_track_path(&track.id), None);
+    cache.register_opened_tracks(&[track.clone()]);
     assert_eq!(
-        cache.cached_track_path(&track.id),
+        cache.get_cached_track_path(&track.id),
         Some(std::path::PathBuf::from("/tmp/opened-via-finder.mp3"))
     );
 }

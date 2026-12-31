@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 
 import type { CoverResolution, Track } from '../generated/typings';
-import { getCoverUrl } from '../lib/cover';
+import CoverBridge from '../lib/bridge-cover';
 import useLibraryStore from '../lib/store';
 import Icon, { type IconSize } from './Icon';
 
@@ -22,7 +22,7 @@ type DisplayState = {
 export default function Cover(props: Props) {
   const { t } = useLingui();
   const coverCacheVersion = useLibraryStore((state) => state.coverCacheVersion);
-  const src = getCoverUrl(
+  const src = CoverBridge.getUrl(
     props.track.id,
     props.resolution ?? 'default',
     coverCacheVersion,
