@@ -1,86 +1,151 @@
 use std::path::PathBuf;
-use std::str::FromStr;
 
-use base64::prelude::{BASE64_STANDARD, Engine as _};
-use lofty::file::TaggedFileExt;
-use lofty::picture::{MimeType, PictureType};
-use tauri::Runtime;
+use log::{debug, warn};
+use tauri::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CACHE_CONTROL, CONTENT_TYPE};
+use tauri::http::{Method, Response, StatusCode};
 use tauri::plugin::{Builder, TauriPlugin};
+use tauri::{AppHandle, Manager, Runtime, State};
 
+use crate::libs::cover::{CoverCache, CoverResolution, parse_cover_request};
 use crate::libs::error::AnyResult;
-use crate::libs::utils::scan_dir;
+use crate::plugins::db::DBState;
 
-const SUPPORTED_COVER_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "gif"];
-const SUPPORTED_COVER_NAMES: [&str; 5] = ["album", "albumart", "folder", "cover", "front"];
-
-#[memoize::memoize]
-fn get_cover_from_id3(path: String) -> Option<String> {
-    let tagged_file = match lofty::read_from_path(path) {
-        Ok(tagged_file) => tagged_file,
-        Err(_) => return None,
-    };
-
-    let primary_tag = tagged_file.primary_tag()?;
-
-    let cover = primary_tag
-        .get_picture_type(PictureType::CoverFront)
-        .or_else(|| primary_tag.get_picture_type(PictureType::Illustration))
-        .or_else(|| primary_tag.get_picture_type(PictureType::Other))
-        .or_else(|| primary_tag.get_picture_type(PictureType::Icon))
-        .or_else(|| primary_tag.get_picture_type(PictureType::OtherIcon))?;
-
-    let format = match cover.mime_type() {
-        Some(MimeType::Png) => "png".to_string(),
-        Some(MimeType::Jpeg) => "jpg".to_string(),
-        Some(MimeType::Tiff) => "tiff".to_string(),
-        Some(MimeType::Bmp) => "bmp".to_string(),
-        Some(MimeType::Gif) => "gif".to_string(),
-        _ => return None,
-    };
-
-    let cover_base64 = BASE64_STANDARD.encode(cover.data());
-    Some(format!("data:{};base64,{}", format, cover_base64))
+fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(status)
+        .header(CACHE_CONTROL, "no-store")
+        .header(ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(Vec::new())
+        .expect("valid HTTP response")
 }
 
-#[memoize::memoize]
-fn get_cover_from_filesystem(path: String) -> Option<String> {
-    let dir_path = PathBuf::from_str(&path)
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-
-    scan_dir(&dir_path, &SUPPORTED_COVER_EXTENSIONS)
-        .iter()
-        .find(|file| {
-            let file_stem = file
-                .file_stem()
-                .unwrap()
-                .to_str()
-                .unwrap_or("???")
-                .to_lowercase();
-
-            SUPPORTED_COVER_NAMES.contains(&file_stem.as_str())
-        })
-        .map(|path| path.to_str().unwrap().into())
-}
-
-#[tauri::command]
-pub async fn get_cover(path: String) -> AnyResult<Option<String>> {
-    // 1. Try to get the Cover from the ID3 tag
-    match get_cover_from_id3(path.clone()) {
-        Some(path) => Ok(Some(path)),
-        // 2. Cover was not found, so let's fallback to scanning the directory
-        // for a valid cover file
-        None => Ok(get_cover_from_filesystem(path)),
+async fn resolve_track_path<R: Runtime>(
+    app: &AppHandle<R>,
+    cache: &CoverCache,
+    track_id: &str,
+) -> Option<PathBuf> {
+    if let Some(path) = cache.get_cached_track_path(track_id) {
+        return Some(path);
     }
+
+    let db_state = app.try_state::<DBState>()?;
+    let mut db = db_state.get_lock().await;
+    db.get_track(track_id)
+        .await
+        .ok()
+        .flatten()
+        .map(|track| PathBuf::from(track.path))
+}
+
+/// Resolve a track's cover art by track ID into the content-addressed disk cache
+/// and return the local cached image path (for notifications, MediaSession, and OS media controls).
+#[tauri::command]
+pub async fn get_cover_path<R: Runtime>(
+    app: AppHandle<R>,
+    cache: State<'_, CoverCache>,
+    id: String,
+    resolution: Option<CoverResolution>,
+) -> AnyResult<Option<String>> {
+    let Some(track_path) = resolve_track_path(&app, &cache, &id).await else {
+        return Ok(None);
+    };
+
+    let resolved = cache
+        .get_cover_path(&id, track_path, resolution.unwrap_or_default())
+        .await;
+
+    Ok(resolved.map(|p| p.to_string_lossy().into_owned()))
 }
 
 /**
- * Module in charge of assisting the UI with cover retrieval
+ * Module in charge of extracting, caching, and serving album cover art via the
+ * `cover://` custom URI scheme protocol and local file path lookup command.
  */
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::<R>::new("cover")
-        .invoke_handler(tauri::generate_handler![get_cover])
+        .invoke_handler(tauri::generate_handler![get_cover_path])
+        .setup(|app_handle, _api| {
+            let cache_dir = app_handle
+                .path()
+                .app_cache_dir()
+                .unwrap_or_else(|_| {
+                    dirs::cache_dir()
+                        .unwrap_or_else(std::env::temp_dir)
+                        .join("museeks")
+                })
+                .join("covers");
+
+            let cache = CoverCache::new(cache_dir.clone());
+
+            // Allow `asset://` to serve cached thumbnails (for MediaSession artwork),
+            // since Linux/Flatpak cache directories live under leading-dot paths like `~/.cache`.
+            if let Err(err) = app_handle
+                .asset_protocol_scope()
+                .allow_directory(&cache_dir, true)
+            {
+                warn!(
+                    "Failed to allow cover cache directory {:?} in asset protocol scope: {}",
+                    cache_dir, err
+                );
+            }
+
+            let startup_cache = cache.clone();
+            std::thread::spawn(move || {
+                startup_cache.evict_if_needed();
+            });
+
+            app_handle.manage(cache);
+            Ok(())
+        })
+        .register_asynchronous_uri_scheme_protocol("cover", |ctx, request, responder| {
+            let method = request.method().clone();
+            if method != Method::GET && method != Method::HEAD {
+                responder.respond(empty_response(StatusCode::METHOD_NOT_ALLOWED));
+                return;
+            }
+
+            let cover_req = match parse_cover_request(request.uri().path(), request.uri().query()) {
+                Ok(req) => req,
+                Err(reason) => {
+                    debug!("Rejected cover protocol request: {}", reason);
+                    responder.respond(empty_response(StatusCode::BAD_REQUEST));
+                    return;
+                }
+            };
+
+            let app_handle = ctx.app_handle().clone();
+            let cache = app_handle.state::<CoverCache>().inner().clone();
+
+            tauri::async_runtime::spawn(async move {
+                let Some(track_path) =
+                    resolve_track_path(&app_handle, &cache, &cover_req.track_id).await
+                else {
+                    responder.respond(empty_response(StatusCode::NOT_FOUND));
+                    return;
+                };
+
+                match cache
+                    .get_cover_bytes(&cover_req.track_id, track_path, cover_req.resolution)
+                    .await
+                {
+                    Some(bytes) => {
+                        let body = if method == Method::HEAD {
+                            Vec::new()
+                        } else {
+                            bytes
+                        };
+                        let response = Response::builder()
+                            .status(StatusCode::OK)
+                            .header(CONTENT_TYPE, "image/jpeg")
+                            .header(CACHE_CONTROL, "no-store")
+                            .header(ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                            .body(body)
+                            .expect("valid HTTP response");
+                        responder.respond(response);
+                    }
+                    None => responder.respond(empty_response(StatusCode::NOT_FOUND)),
+                }
+            });
+        })
         .build()
 }

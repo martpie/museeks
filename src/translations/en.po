@@ -14,42 +14,42 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:39
+#: src/api/LibraryAPI.ts:45
 msgid "{0} track(s) were refreshed."
 msgstr "{0} track(s) were refreshed."
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:40
+#: src/api/LibraryAPI.ts:46
 msgid "{0} track(s) were added to the library."
 msgstr "{0} track(s) were added to the library."
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:47
+#: src/api/LibraryAPI.ts:53
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} playlist(s) were added to the library."
 
-#: src/api/LibraryAPI.ts:71
+#: src/api/LibraryAPI.ts:77
 msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 msgstr "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 
-#: src/api/LibraryAPI.ts:73
+#: src/api/LibraryAPI.ts:79
 msgid "Refresh all tracks?"
 msgstr "Refresh all tracks?"
 
-#: src/api/LibraryAPI.ts:75
+#: src/api/LibraryAPI.ts:81
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
 #: src/routes/tracks.$trackID.tsx:284
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/api/LibraryAPI.ts:76
+#: src/api/LibraryAPI.ts:82
 #: src/routes/__root.tsx:91
 #: src/routes/settings.library.tsx:115
 msgid "Refresh"
 msgstr "Refresh"
 
-#: src/api/LibraryAPI.ts:133
+#: src/api/LibraryAPI.ts:142
 msgid "Library was reset"
 msgstr "Library was reset"
 
@@ -74,7 +74,7 @@ msgstr "Repeat"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/components/Cover.tsx:34
+#: src/components/Cover.tsx:104
 msgid "Album cover"
 msgstr "Album cover"
 

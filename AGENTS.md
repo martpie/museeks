@@ -2,6 +2,8 @@
 
 Museeks is a desktop music player built with Tauri v2, React 19, and Rust. It prioritizes clean UX and simplicity over customization or niche features.
 
+Before introducing new files, modules, commands, types, or helper names, inspect how neighboring code in the same layer is organized and named and match the existing idioms rather than inventing a new style.
+
 ## Tooling & Verification
 
 This repo uses **Vite+** (`vp`) as its unified JS/TS toolchain (package manager, Vite, Vitest, Oxlint, Oxfmt).

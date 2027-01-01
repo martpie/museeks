@@ -5,7 +5,7 @@ import debounce from 'lodash-es/debounce';
 import type { Repeat, Track } from '../generated/typings';
 import type { QueueOrigin } from '../types/museeks';
 import ConfigBridge from './bridge-config';
-import { getCover } from './cover';
+import CoverBridge from './bridge-cover';
 import { logAndNotifyError } from './utils';
 import { shuffleTracks } from './utils-player';
 
@@ -214,13 +214,19 @@ class Player extends EventEmitter<PlayerEvents> {
       return;
     }
 
-    const cover = await getCover(track.path);
+    const coverPath = await CoverBridge.getPath(track.id);
+
+    if (this.getTrack()?.id !== track.id) {
+      return;
+    }
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
       artist: track.artists.join(', '),
       album: track.album,
-      artwork: cover ? [{ src: cover }] : undefined,
+      artwork: coverPath
+        ? [{ src: convertFileSrc(coverPath), type: 'image/jpeg' }]
+        : undefined,
     });
   }
 

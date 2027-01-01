@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { usePlayerState } from '../hooks/usePlayer';
 import ConfigBridge from '../lib/bridge-config';
-import { getCover } from '../lib/cover';
+import CoverBridge from '../lib/bridge-cover';
 import player from '../lib/player';
 import { goToPlayingTrack } from '../lib/queue-origin';
 import toastManager from '../lib/toast-manager';
@@ -60,13 +60,17 @@ function PlayerEvents() {
         return;
       }
 
-      const cover = await getCover(track.path);
+      const coverPath = await CoverBridge.getPath(track.id);
+
+      if (player.getTrack()?.id !== track.id) {
+        return;
+      }
 
       sendNotification({
         title: track.title,
         body: `${track.artists.join(', ')}\n${track.album}`,
         silent: true,
-        icon: cover ?? undefined,
+        icon: coverPath ?? undefined,
         // TODO: onClick event https://github.com/tauri-apps/tauri/issues/3698
         // show + focus + unminimize
       });

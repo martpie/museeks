@@ -14,42 +14,42 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:39
+#: src/api/LibraryAPI.ts:45
 msgid "{0} track(s) were refreshed."
 msgstr "{0} 首音轨已刷新。"
 
 #. placeholder {0}: scanResult.track_count
-#: src/api/LibraryAPI.ts:40
+#: src/api/LibraryAPI.ts:46
 msgid "{0} track(s) were added to the library."
 msgstr "{0} 首音轨已添加到音乐库。"
 
 #. placeholder {0}: scanResult.playlist_count
-#: src/api/LibraryAPI.ts:47
+#: src/api/LibraryAPI.ts:53
 msgid "{0} playlist(s) were added to the library."
 msgstr "{0} 个播放列表已添加到音乐库。"
 
-#: src/api/LibraryAPI.ts:71
+#: src/api/LibraryAPI.ts:77
 msgid "All track data will be updated from the base files, but your original files won't be modified. Any Museeks-specific edits you may have done will be reset."
 msgstr "所有音轨数据将从基础文件更新，但您的原始文件不会被修改。您可能做过的任何 Museeks 特定编辑将被重置。"
 
-#: src/api/LibraryAPI.ts:73
+#: src/api/LibraryAPI.ts:79
 msgid "Refresh all tracks?"
 msgstr "刷新所有音轨？"
 
-#: src/api/LibraryAPI.ts:75
+#: src/api/LibraryAPI.ts:81
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
 #: src/routes/tracks.$trackID.tsx:284
 msgid "Cancel"
 msgstr "取消"
 
-#: src/api/LibraryAPI.ts:76
+#: src/api/LibraryAPI.ts:82
 #: src/routes/__root.tsx:91
 #: src/routes/settings.library.tsx:115
 msgid "Refresh"
 msgstr "刷新"
 
-#: src/api/LibraryAPI.ts:133
+#: src/api/LibraryAPI.ts:142
 msgid "Library was reset"
 msgstr "音乐库已重置"
 
@@ -74,7 +74,7 @@ msgstr "重复"
 msgid "Shuffle"
 msgstr "随机播放"
 
-#: src/components/Cover.tsx:34
+#: src/components/Cover.tsx:104
 msgid "Album cover"
 msgstr "专辑封面"
 

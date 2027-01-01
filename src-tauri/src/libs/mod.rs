@@ -1,3 +1,4 @@
+pub mod cover;
 pub mod database;
 pub mod error;
 pub mod events;
@@ -14,6 +15,10 @@ pub mod track;
 /**
  * Tests
  */
+#[cfg(test)]
+#[path = "./tests/cover_test.rs"]
+mod cover_test;
+
 #[cfg(test)]
 #[path = "./tests/database_tests.rs"]
 mod database_tests;
