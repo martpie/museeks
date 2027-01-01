@@ -92,7 +92,10 @@ const setTheme = async (themeID: string): Promise<void> => {
     }
   }
 
-  const theme = (await getCurrentWindow().theme()) ?? 'light';
+  const theme =
+    themeID === '__system'
+      ? ((await getCurrentWindow().theme()) ?? 'light')
+      : themeID;
 
   applyThemeToUI(theme);
 };

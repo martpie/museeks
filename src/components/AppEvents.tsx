@@ -1,10 +1,10 @@
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
 
 import SettingsAPI from '../api/SettingsAPI';
 import { isDev, preventNativeDefault } from '../lib/utils-events';
 
-function onSystemThemeChange({ payload }: { payload: string }) {
+function onSystemThemeChange({ payload }: { payload: Theme }) {
   SettingsAPI.applyThemeToUI(payload);
 }
 
@@ -22,10 +22,8 @@ function AppEvents() {
       window.addEventListener('contextmenu', preventNativeDefault);
     }
 
-    const unlistenSystemThemeChange = getCurrentWindow().listen(
-      'tauri://theme-changed',
-      onSystemThemeChange,
-    );
+    const unlistenSystemThemeChange =
+      getCurrentWindow().onThemeChanged(onSystemThemeChange);
 
     return function cleanup() {
       window.removeEventListener('dragover', preventNativeDefault, false);
