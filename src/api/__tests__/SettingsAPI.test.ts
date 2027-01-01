@@ -88,10 +88,17 @@ vi.mock('../LibraryAPI', () => ({
   },
 }));
 
-// Helper: simulate an app reload — fresh module state, preserved "persisted" state
+// Helper: simulate an app reload — fresh module state, window recreated from
+// persisted config (matching src-tauri/src/main.rs setup which builds the
+// window with .theme(get_theme_from_name(&conf.theme)))
 async function simulateReload() {
   vi.resetModules();
   state.appliedProperties.clear();
+  // The native window is destroyed and recreated from persisted config.
+  // Previous session's native window state does not survive a real restart.
+  const persisted = state.configStore.get('theme');
+  state.windowTheme =
+    persisted === 'light' || persisted === 'dark' ? persisted : null;
   const module = await import('../SettingsAPI');
   return module.default;
 }
