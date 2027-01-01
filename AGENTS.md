@@ -30,6 +30,11 @@ vp run clippy                 # Rust linting
 - Frontend changes: `vp check` and `vp test --browser.headless` pass; run `vp build` if routes changed, and `vp run gen:translations` if user-facing strings changed.
 - Backend changes: `vp run gen:types` (which runs `cargo test`) passes, and any updated `src/generated/` output is kept in sync; `vp run clippy` is clean.
 
+## Testing
+
+- **Test behavior, not wiring.** Assert on observable outcomes (DOM state, persisted data, emitted events), not internal calls. A good test survives swapping modules or UI libraries — if it breaks on refactor, it was testing implementation.
+- **Prefer stateful mocks** that simulate real system behavior (e.g., a config store that persists across calls) over bare `vi.fn()` + `toHaveBeenCalledWith`.
+
 ## Frontend Conventions
 
 - **IPC boundary**: Route all Tauri `invoke` calls through `src/lib/bridge-*.ts` helpers rather than calling `invoke` directly in components.
