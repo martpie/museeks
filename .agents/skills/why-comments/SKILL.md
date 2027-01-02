@@ -31,6 +31,8 @@ if (target.closest('button, a, input, select, textarea') !== null) {
 
 ## Preserving comments during refactoring
 
+**First: check your scope.** Are you refactoring code that needed to be touched for the task at hand? If you're fixing a bug, don't also rewrite adjacent functions, remove comments, or restructure code "while you're here." See the **Scope Discipline** section in `AGENTS.md`. Most comment loss happens because agents expand scope beyond the original task.
+
 **Never remove existing comments or docstrings as part of a refactoring unless you are replacing them with equivalent or better documentation.** This applies especially when:
 
 - **Moving code between files** (e.g., from `plugins/` to `libs/`): move the comments too. They document the code, not the file.
