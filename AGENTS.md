@@ -46,3 +46,9 @@ vp run clippy                 # Rust linting
 - **Layout**: Put Tauri commands and desktop integrations (file associations, sleep blocker, menus, etc.) in `src-tauri/src/plugins/`; put core domain/database logic in `src-tauri/src/libs/`.
 - **Adding Tauri commands**: Register every new command in `src-tauri/build.rs` and allow it in `src-tauri/capabilities/main.json`.
 - **SQLite migrations**: Existing files in `src-tauri/src/migrations/` are frozen — add a new migration file instead of editing past ones. Prefer `DEFAULT` column values over backfills (users rescan their library).
+
+## Preserving Documentation During Refactoring
+
+- **Never remove existing doc comments or explanatory comments during refactoring** unless replacing them with equivalent or better documentation. When moving code between files, move the comments too.
+- **Platform-specific notes, upstream issue links, and "why not the obvious approach" comments are load-bearing institutional knowledge.** Their removal silently loses context that took significant effort to acquire. If a comment is outdated, update it — don't delete it.
+- See `.agents/skills/why-comments/SKILL.md` for detailed guidance on writing and preserving comments.
