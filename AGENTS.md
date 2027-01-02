@@ -30,6 +30,33 @@ vp run clippy                 # Rust linting
 - Frontend changes: `vp check` and `vp test --browser.headless` pass; run `vp build` if routes changed, and `vp run gen:translations` if user-facing strings changed.
 - Backend changes: `vp run gen:types` (which runs `cargo test`) passes, and any updated `src/generated/` output is kept in sync; `vp run clippy` is clean.
 
+## Testing
+
+- **Test behavior, not wiring.** Assert on observable outcomes (DOM state, persisted data, emitted events), not internal calls. A good test survives swapping modules or UI libraries — if it breaks on refactor, it was testing implementation.
+- **Prefer stateful mocks** that simulate real system behavior (e.g., a config store that persists across calls) over bare `vi.fn()` + `toHaveBeenCalledWith`.
+- See `.agents/skills/behavioral-testing/SKILL.md` for detailed guidance with anti-pattern examples.
+
+### Anti-patterns to avoid in E2E tests
+
+These patterns test implementation details instead of user-visible behavior. They break on refactoring and don't catch real regressions:
+
+| ❌ Anti-pattern | ✅ Behavioral alternative |
+|---|---|
+| `player.getQueueOrigin()` | Navigate and assert the UI doesn't redirect unexpectedly |
+| `player.getQueue()` / `player.getQueueCursor()` | Open the queue dialog and assert visible tracks |
+| `player.getCurrentTime()` | Assert the banner time display (e.g. `00:10`) |
+| `player.getPlaybackRate()` | Assert the settings input value |
+| `player.isMuted()` / `player.getVolume()` | Assert the slider's `aria-valuenow` attribute |
+| `vi.spyOn(bridge, 'method')` + `mock.calls[0][0]` | Use a stateful mock, re-navigate, assert persisted values in the UI |
+| `player.addToQueue()` / `player.setQueue()` direct calls | Use UI context menu ("Add to queue", "Play next") |
+| Captured call arrays (`calls.push(...)`) | Assert on UI state (checkbox checked, combobox value) |
+
+**Acceptable exceptions** (with a comment explaining why):
+- `player.setCurrentTime(9999)` to simulate natural track end (mock audio doesn't advance)
+- `player.emit('error', ...)` when mock audio can't produce real errors
+- `setTauriInvokeHandler` for native dialogs/OS integration that can't be triggered via DOM
+- `vi.spyOn` for **setup** (injecting test data), never for **assertions** (checking `mock.calls`)
+
 ## Frontend Conventions
 
 - **IPC boundary**: Route all Tauri `invoke` calls through `src/lib/bridge-*.ts` helpers rather than calling `invoke` directly in components.

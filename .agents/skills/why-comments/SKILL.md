@@ -1,6 +1,6 @@
 ---
 name: why-comments
-description: Write and preserve comments, docstrings, and test names that capture invariants and failure modes. Load when adding, editing, removing, or refactoring code that has comments, docstrings, or unit/E2E test descriptions.
+description: Write and preserve comments, docstrings, and test names that capture invariants and failure modes. Load when adding, editing, removing, or refactoring code that has comments, docstrings, or unit/E2E test descriptions. For test assertion patterns (behavioral vs wiring), also load behavioral-testing.
 ---
 
 # Why Comments
@@ -61,6 +61,7 @@ Removing a useful comment is **irreversible information loss**. Adding a redunda
 
 - Name `describe` and `test` blocks after the **invariant or regression** being guarded, not the keystroke sequence or implementation steps.
 - Keep inline test comments for non-obvious setup or the specific bug each section guards; drop numbered step narration.
+- For assertion patterns (behavioral vs wiring tests), see `.agents/skills/behavioral-testing/SKILL.md`.
 
 ```ts
 // Weak: play-by-play of inputs
