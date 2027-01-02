@@ -16,17 +16,16 @@
       "assetProtocol": {
         "enable": true,
         "scope": {
-          "allow": ["**/*"]
+          "allow": []
         }
       },
       "pattern": {
         "use": "brownfield"
       },
       "csp": {
-        "default-src": "'self' asset: http://asset.localhost",
-        "connect-src": "'self' asset: http://asset.localhost blob: ipc: http://ipc.localhost https://api.github.com",
+        "default-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost https://api.github.com",
         "img-src": "'self' asset: http://asset.localhost data:",
-        "media-src": "'self' asset: http://asset.localhost blob: data:",
         "child-src": "'self'; object-src 'self'",
         "font-src": "'self' data:",
         "style-src": "'self' 'unsafe-inline'"
@@ -48,9 +47,6 @@
       "icons/icon.png": "icons/icon.png"
     },
     "linux": {
-      "appimage": {
-        "bundleMediaFramework": true
-      },
       "deb": {
         "files": {
           "/usr/share/metainfo/io.museeks.app.metainfo.xml": "release/flatpak.metainfo.xml"

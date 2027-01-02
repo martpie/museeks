@@ -24,6 +24,8 @@ finish-args:
   # Ensure single-instance works fine
   - --talk-name=io.museeks.app
   - --own-name=io.museeks.app
+  # MPRIS native OS media controls
+  - --own-name=org.mpris.MediaPlayer2.io.museeks.app
 
 modules:
   - name: binary

@@ -1,4 +1,6 @@
-import type { Track } from '../generated/typings';
+import type { QueueOrigin, Track } from '../generated/typings';
+
+export type { QueueOrigin };
 
 /**
  * Themes
@@ -51,17 +53,6 @@ export type TrackMutation = Pick<
   | 'disk_of'
   | 'is_compilation'
 >;
-
-/**
- * The origin of a player queue. Used to navigate to some pages faster + be able
- * to jump to playing track.
- */
-export type QueueOrigin =
-  | { type: 'library' }
-  | { type: 'playlist'; playlistID: string }
-  | { type: 'artist'; artistID: string }
-  | { type: 'compilations' }
-  | { type: 'file_associations' };
 
 /**
  * A common interface used by TrackList to be able to control custom children

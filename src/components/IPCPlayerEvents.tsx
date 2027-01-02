@@ -1,27 +1,35 @@
 import { listen } from '@tauri-apps/api/event';
 import { useEffect } from 'react';
 
-import type { IPCEvent, Track } from '../generated/typings';
+import type {
+  IPCEvent,
+  PlayerErrorPayload,
+  PlayerStateSnapshot,
+} from '../generated/typings';
 import player from '../lib/player';
+import { logAndNotifyError } from '../lib/utils';
 
-/**
- * Handle back-end events attempting to control the player
- */
 function IPCPlayerEvents() {
   useEffect(() => {
+    player.hydrate().catch(logAndNotifyError);
+
     const unlistenerPromises = [
-      listen('PlaybackPlay' satisfies IPCEvent, () => player.play()),
-      listen('PlaybackPause' satisfies IPCEvent, () => player.pause()),
-      listen('PlaybackPlayPause' satisfies IPCEvent, () => player.playPause()),
-      listen('PlaybackPrevious' satisfies IPCEvent, () => player.previous()),
-      listen('PlaybackNext' satisfies IPCEvent, () => player.next()),
-      listen('PlaybackStop' satisfies IPCEvent, () => player.stop()),
-      listen(
-        'PlaybackStart' satisfies IPCEvent,
-        async ({ payload }: { payload: Track[] }) => {
-          if (payload.length > 0) {
-            await player.start(payload, payload[0].id, { type: 'library' });
-          }
+      listen<PlayerStateSnapshot>(
+        'PlayerStateChanged' satisfies IPCEvent,
+        ({ payload }) => {
+          player.applySnapshot(payload);
+        },
+      ),
+      listen<number>('PlayerTimeUpdate' satisfies IPCEvent, ({ payload }) => {
+        player.applyTimeUpdate(payload);
+      }),
+      listen('PlayerTrackEnded' satisfies IPCEvent, () => {
+        player.emitEnded();
+      }),
+      listen<PlayerErrorPayload>(
+        'PlayerError' satisfies IPCEvent,
+        ({ payload }) => {
+          player.emitError(payload);
         },
       ),
     ];

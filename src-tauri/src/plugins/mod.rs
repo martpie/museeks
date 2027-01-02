@@ -13,6 +13,8 @@ pub mod app_close;
 pub mod app_menu;
 pub mod cover;
 pub mod file_associations;
+pub mod media_controls;
+pub mod player;
 
 /**
  * Stores

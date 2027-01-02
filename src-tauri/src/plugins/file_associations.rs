@@ -17,12 +17,13 @@ use tauri::plugin::{Builder, TauriPlugin};
  * vp run tauri dev -- -- "G:\Mon Drive\Music\Air\Love 2\03 So Light Is Her Footfall.mp3" "G:\Mon Drive\Music\Air\Love 2\08 Night Hunter.mp3"
  * (replace by your own files)
  */
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::libs::error::AnyResult;
-use crate::libs::events::IPCEvent;
+use crate::libs::playback::QueueOrigin;
 use crate::libs::track::{Track, get_tracks_from_paths};
+use crate::plugins::player::PlayerManager;
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     // This happens only at startup, so this does not support opening files
@@ -176,43 +177,29 @@ pub fn handle_run_event(app_handle: &AppHandle, event: tauri::RunEvent) {
  * For playlists files, not implemented.
  */
 fn send_queue_to_ui(app_handle: &AppHandle, maybe_tracks: Option<Vec<Track>>) {
-    if maybe_tracks.is_none() {
+    let Some(tracks) = maybe_tracks else {
         println!("[file_associations] No tracks found in opened files, do nothing");
+        return;
+    };
+
+    if tracks.is_empty() {
         return;
     }
 
-    let tracks = maybe_tracks.unwrap();
     println!(
-        "[file_associations] Sending queue to UI: {:?}",
-        &tracks.iter().map(|t| t.path.clone()).collect::<Vec<_>>()
+        "[file_associations] Starting queue in native player: {:?}",
+        tracks.iter().map(|t| t.path.clone()).collect::<Vec<_>>()
     );
 
-    // This is for the `asset:` protocol to work, ensuring access to the files
-    let asset_protocol_scope = app_handle.asset_protocol_scope();
-
-    for track in &tracks {
-        let _ = asset_protocol_scope.allow_file(&track.path);
-    }
-
-    // Send the queue to the UI for it to play the tracks
-    let window = app_handle.get_webview_window("main");
-
-    match window {
-        Some(window) => {
-            match window.emit(IPCEvent::PlaybackStart.as_ref(), tracks) {
-                Ok(_) => (),
-                Err(err) => app_handle
-                    .dialog()
-                    .message(format!(
-                        "Something went wrong when attempting to play this file: {}",
-                        err
-                    ))
-                    .kind(MessageDialogKind::Error)
-                    .show(|_| {}),
-            };
-        }
-        None => {
-            println!("[file_associations] Main window not created, cannot open the files...");
-        }
+    let player = app_handle.state::<PlayerManager>();
+    if let Err(err) = player.start(app_handle, tracks, None, QueueOrigin::FileAssociations) {
+        app_handle
+            .dialog()
+            .message(format!(
+                "Something went wrong when attempting to play this file: {}",
+                err
+            ))
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
     }
 }
