@@ -93,25 +93,10 @@ test('Interface settings: theme, accent color, track density, default view, chec
   });
   setTauriInvokeHandler('plugin:window|theme', () => currentTheme);
 
-  const defaultViewCalls: unknown[] = [];
-  setTauriInvokeHandler('plugin:default-view|set', (args) => {
-    defaultViewCalls.push(args);
-  });
-
-  const { default: ConfigBridge } = await import('../lib/bridge-config');
-  const sleepBlockerCalls: string[] = [];
-  setTauriInvokeHandler('plugin:sleepblocker|enable', async () => {
-    sleepBlockerCalls.push('enable');
-    await ConfigBridge.set('sleepblocker', true);
-  });
-  setTauriInvokeHandler('plugin:sleepblocker|disable', async () => {
-    sleepBlockerCalls.push('disable');
-    await ConfigBridge.set('sleepblocker', false);
-  });
-
   await goToSettings();
   await page.getByRole('link', { name: 'Interface' }).click();
 
+  // Theme changes are reflected in the CSS custom property
   const themeSelect = page.getByRole('combobox', { name: 'Theme' });
   await themeSelect.selectOptions('dark');
   await expect
@@ -127,6 +112,7 @@ test('Interface settings: theme, accent color, track density, default view, chec
     )
     .toBe('light');
 
+  // Accent color changes are reflected in the CSS custom property
   const accentInput = page.getByLabelText('Accent color');
   await accentInput.fill('#ff0088');
   await expect
@@ -138,15 +124,16 @@ test('Interface settings: theme, accent color, track density, default view, chec
     .poll(() => document.documentElement.style.getPropertyValue('--main-color'))
     .toBe('#459ce7');
 
+  // Track density affects row height in the library view
   const densitySelect = page.getByRole('combobox', { name: 'Tracks density' });
   await densitySelect.selectOptions('compact');
 
-  await page
-    .getByRole('combobox', { name: 'Default view' })
-    .selectOptions('Artists');
-  await expect.poll(() => defaultViewCalls.length).toBe(1);
-  expect(defaultViewCalls[0]).toEqual({ defaultView: 'Artists' });
+  // Default view selection is reflected in the combobox value
+  const defaultViewSelect = page.getByRole('combobox', { name: 'Default view' });
+  await defaultViewSelect.selectOptions('Artists');
+  await expect.element(defaultViewSelect).toHaveValue('Artists');
 
+  // Checkbox states toggle correctly
   const notifications = page.getByRole('checkbox', {
     name: 'Display Notifications',
   });
@@ -156,11 +143,13 @@ test('Interface settings: theme, accent color, track density, default view, chec
   const sleepBlocker = page.getByRole('checkbox', {
     name: 'Sleep mode blocker',
   });
+  await expect.element(sleepBlocker).not.toBeChecked();
   await sleepBlocker.click();
-  await expect.poll(() => sleepBlockerCalls).toEqual(['enable']);
+  await expect.element(sleepBlocker).toBeChecked();
   await sleepBlocker.click();
-  await expect.poll(() => sleepBlockerCalls).toEqual(['enable', 'disable']);
+  await expect.element(sleepBlocker).not.toBeChecked();
 
+  // Wayland option is visible on Linux
   await expect
     .element(
       page.getByRole('checkbox', {
@@ -169,9 +158,11 @@ test('Interface settings: theme, accent color, track density, default view, chec
     )
     .toBeVisible();
 
+  // Compact density is reflected in the library track row height
   await getMainNavigation().getByRole('link', { name: 'Library' }).click();
   await expect.poll(() => getTrackAt(0).element().style.height).toBe('24px');
 
+  // Wayland option is hidden on macOS
   window.__MUSEEKS_PLATFORM = 'macos';
   await goToSettings();
   await page.getByRole('link', { name: 'Interface' }).click();

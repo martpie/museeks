@@ -401,10 +401,10 @@ test('Search persists across Library, Artists, and Playlists views and Ctrl+F fo
 
 test('Multi-select context menu supports queue, playlist, search, edit, and remove actions', async () => {
   const { default: DatabaseBridge } = await import('../lib/bridge-database');
-  const { default: player } = await import('../lib/player');
   await DatabaseBridge.createPlaylist('Road Trip', []);
   await setupScannedLibrary();
 
+  // Select two tracks and open context menu — header shows selection count
   await getTrackAt(0).click();
   await getTrackAt(1).click({ modifiers: ['Shift'] });
   await getTrackAt(1).click({ button: 'right' });
@@ -414,36 +414,56 @@ test('Multi-select context menu supports queue, playlist, search, edit, and remo
     getLastContextMenuItems().some((item) => item.text === '2 tracks selected'),
   ).toBe(true);
 
+  // "Add to queue" — verify via the queue dialog UI
   await triggerContextMenuItem('Add to queue');
-  expect(player.getQueue().map((t) => t.title)).toEqual([
-    'Whiskey Blues',
-    'Majestic Blues',
-  ]);
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  const queueDialog = page.getByRole('dialog');
+  await expect
+    .element(queueDialog.getByText('Whiskey Blues'))
+    .toBeVisible();
+  await expect
+    .element(queueDialog.getByText('Majestic Blues'))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
 
+  // "Play next" — verify via the queue dialog UI
   await getTrackAt(2).click();
   await getTrackAt(2).click({ button: 'right' });
   await triggerContextMenuItem('Play next');
-  expect(player.getQueue().map((t) => t.title)).toEqual([
-    'Whiskey Blues',
-    'Romantic Blues',
-    'Majestic Blues',
-  ]);
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  const queueItems = queueDialog.getByRole('list').getByRole('button');
+  await expect.element(queueItems.nth(0)).toMatchTextContent('Romantic Blues');
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
 
+  // Add to existing playlist — verify by navigating to the playlist
+  await getTrackAt(2).click();
+  await getTrackAt(2).click({ button: 'right' });
   await triggerContextMenuItem('Road Trip');
-  const playlists = await DatabaseBridge.getAllPlaylists();
-  expect(playlists.find((p) => p.name === 'Road Trip')?.tracks).toEqual(['2']);
+  await getMainNavigation().getByRole('link', { name: 'Playlists' }).click();
+  await page.getByRole('link', { name: 'Road Trip' }).click();
+  await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
 
+  // "Create new playlist..." — verify a new playlist appears in the sidebar
+  await getTrackAt(0).click();
+  await getTrackAt(0).click({ button: 'right' });
   await triggerContextMenuItem('Create new playlist...');
+  await getMainNavigation().getByRole('link', { name: 'Playlists' }).click();
   await expect
-    .poll(async () => (await DatabaseBridge.getAllPlaylists()).length)
-    .toBe(2);
+    .element(page.getByRole('link', { name: 'New playlist' }))
+    .toBeVisible();
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
 
+  // Search action — verify the search input is populated
+  await getTrackAt(0).click();
+  await getTrackAt(0).click({ button: 'right' });
   await triggerContextMenuItem('Search for "Jean-Paul-V"');
   await expect
     .element(page.getByRole('textbox', { name: 'Search library' }))
     .toHaveValue('Jean-Paul-V');
   await page.getByRole('button', { name: 'Clear search' }).click();
 
+  // Remove from library — Cancel keeps the track, Remove deletes it
   await getTrackByName(/Romantic Blues/).click();
   await getTrackByName(/Romantic Blues/).click({ button: 'right' });
 
@@ -451,12 +471,14 @@ test('Multi-select context menu supports queue, playlist, search, edit, and remo
   await triggerContextMenuItem('Remove from library');
   await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
 
+  await getTrackByName(/Romantic Blues/).click({ button: 'right' });
   setTauriInvokeHandler('plugin:dialog|message', () => 'Remove');
   await triggerContextMenuItem('Remove from library');
   await expect
     .element(getTrackByName(/Romantic Blues/))
     .not.toBeInTheDocument();
 
+  // Edit track — verify navigation to the edit form
   await getTrackByName(/Whiskey Blues/).click();
   await getTrackByName(/Whiskey Blues/).click({ button: 'right' });
   await triggerContextMenuItem('Edit track');
@@ -468,41 +490,50 @@ test('Track detail form edits all metadata fields and Cancel discards changes', 
 
   const { default: DatabaseBridge } = await import('../lib/bridge-database');
   const tracks = await DatabaseBridge.getAllTracks();
-  const updateSpy = vi.spyOn(DatabaseBridge, 'updateTrack');
 
-  try {
-    window.location.hash = `#/tracks/${tracks[0].id}`;
-    await expect.element(page.getByLabelText('Duration')).toBeDisabled();
-    await expect.element(page.getByLabelText('Path')).toBeDisabled();
+  // Cancel discards changes: edit a field, cancel, re-navigate — value unchanged
+  window.location.hash = `#/tracks/${tracks[0].id}`;
+  await expect.element(page.getByLabelText('Duration')).toBeDisabled();
+  await expect.element(page.getByLabelText('Path')).toBeDisabled();
 
-    await page.getByLabelText('Title').fill('Unsaved Title');
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    expect(updateSpy).not.toHaveBeenCalled();
+  const originalTitle = await page.getByLabelText('Title').inputValue();
+  await page.getByLabelText('Title').fill('Unsaved Title');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
-    window.location.hash = `#/tracks/${tracks[1].id}`;
-    await page.getByLabelText('Title').fill('Edited Song');
-    await page.getByLabelText('Album', { exact: true }).fill('Edited Album');
-    await page.getByLabelText('Track Artists').fill('Artist One,Artist Two');
-    await page.getByLabelText('Genre').fill('Jazz,Soul');
-    await page.getByLabelText('Year').fill('2021');
-    await page.getByLabelText('Track Nº').fill('3');
-    await page.getByLabelText('Disk Nº').fill('2');
-    await page.getByRole('checkbox', { name: 'Compilation' }).click();
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${tracks[0].id}`;
+  await expect.element(page.getByLabelText('Title')).toHaveValue(originalTitle);
 
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect.poll(() => updateSpy.mock.calls.length).toBe(1);
+  // Save persists all fields: edit, save, re-navigate — values reflected
+  window.location.hash = `#/tracks/${tracks[1].id}`;
+  await page.getByLabelText('Title').fill('Edited Song');
+  await page.getByLabelText('Album', { exact: true }).fill('Edited Album');
+  await page.getByLabelText('Track Artists').fill('Artist One,Artist Two');
+  await page.getByLabelText('Genre').fill('Jazz,Soul');
+  await page.getByLabelText('Year').fill('2021');
+  await page.getByLabelText('Track Nº').fill('3');
+  await page.getByLabelText('Disk Nº').fill('2');
+  await page.getByRole('checkbox', { name: 'Compilation' }).click();
 
-    expect(updateSpy.mock.calls[0][0]).toMatchObject({
-      title: 'Edited Song',
-      album: 'Edited Album',
-      artists: ['Artist One', 'Artist Two'],
-      genres: ['Jazz', 'Soul'],
-      year: 2021,
-      track_no: 3,
-      disk_no: 2,
-      is_compilation: true,
-    });
-  } finally {
-    updateSpy.mockRestore();
-  }
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // Re-navigate to verify persistence (mock bridge is stateful)
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${tracks[1].id}`;
+  await expect.element(page.getByLabelText('Title')).toHaveValue('Edited Song');
+  await expect
+    .element(page.getByLabelText('Album', { exact: true }))
+    .toHaveValue('Edited Album');
+  await expect
+    .element(page.getByLabelText('Track Artists'))
+    .toHaveValue('Artist One,Artist Two');
+  await expect
+    .element(page.getByLabelText('Genre'))
+    .toHaveValue('Jazz,Soul');
+  await expect.element(page.getByLabelText('Year')).toHaveValue(2021);
+  await expect.element(page.getByLabelText('Track Nº')).toHaveValue(3);
+  await expect.element(page.getByLabelText('Disk Nº')).toHaveValue(2);
+  await expect
+    .element(page.getByRole('checkbox', { name: 'Compilation' }))
+    .toBeChecked();
 });

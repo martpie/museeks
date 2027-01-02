@@ -896,7 +896,7 @@ async fn test_artist_tracks_grouping_sorting_genres_and_compilations() {
 }
 
 #[tokio::test]
-async fn test_playlists_accent_sorting_duplicate_ids_and_large_remove_batch() {
+async fn test_playlists_accent_sorting_grouping_labels_and_large_remove_batch() {
     let mut db = get_test_db().await;
 
     let tracks: Vec<Track> = (0..550)
@@ -944,6 +944,12 @@ async fn test_playlists_accent_sorting_duplicate_ids_and_large_remove_batch() {
         )
         .await
         .unwrap();
+
+    // Duplicate track IDs are deduplicated at creation (first occurrence wins)
+    assert_eq!(
+        dup_playlist.tracks,
+        vec!["t-0".to_string(), "t-1".to_string(), "t-549".to_string()]
+    );
 
     let ordered = db.get_all_playlists().await.unwrap();
     let names: Vec<&str> = ordered.iter().map(|p| p.name.as_str()).collect();
