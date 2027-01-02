@@ -78,6 +78,7 @@ pub struct DB {
 }
 
 impl DB {
+    /** Get only the IDs of all tracks in the database */
     pub async fn get_all_track_ids(&mut self) -> AnyResult<Vec<String>> {
         let ids = sqlx::query_scalar("SELECT id FROM tracks")
             .fetch_all(&mut self.connection)
@@ -85,6 +86,9 @@ impl DB {
         Ok(ids)
     }
 
+    /**
+     * Get only the file paths of all tracks in the database (cheaper than get_all_tracks)
+     */
     pub async fn get_all_track_paths(&mut self) -> AnyResult<Vec<String>> {
         let paths = sqlx::query_scalar("SELECT path FROM tracks")
             .fetch_all(&mut self.connection)
@@ -92,6 +96,9 @@ impl DB {
         Ok(paths)
     }
 
+    /**
+     * Get all the tracks (and their content) from the database
+     */
     pub async fn get_all_tracks(&mut self) -> AnyResult<Vec<Track>> {
         let tracks = sqlx::query_as::<_, Track>("SELECT * FROM tracks")
             .fetch_all(&mut self.connection)
@@ -99,6 +106,12 @@ impl DB {
         Ok(tracks)
     }
 
+    /**
+     * Get tracks (and their content) given a set of document IDs.
+     * Results are returned in the same order as the requested IDs.
+     * Duplicate IDs are deduplicated and missing IDs are skipped.
+     * Queries are batched to avoid SQLite parameter limits on large ID lists.
+     */
     pub async fn get_tracks(&mut self, track_ids: &[String]) -> AnyResult<Vec<Track>> {
         if track_ids.is_empty() {
             return Ok(vec![]);
@@ -121,12 +134,12 @@ impl DB {
             }
         }
 
-        let mut seen = HashSet::with_capacity(tracks_by_id.len());
+        // Reorder tracks to match the requested ID order.
+        // tracks_by_id.remove() returns None for already-removed (duplicate) IDs,
+        // which handles deduplication without a separate seen-set.
         let mut ordered = Vec::with_capacity(tracks_by_id.len());
         for id in track_ids {
-            if seen.insert(id.as_str())
-                && let Some(track) = tracks_by_id.remove(id)
-            {
+            if let Some(track) = tracks_by_id.remove(id) {
                 ordered.push(track);
             }
         }
@@ -198,6 +211,7 @@ impl DB {
         Ok(track)
     }
 
+    /** Delete multiple tracks by ID, and prune them from any playlist referencing them */
     pub async fn remove_tracks(&mut self, track_ids: &[String]) -> AnyResult<()> {
         if track_ids.is_empty() {
             return Ok(());
@@ -301,6 +315,10 @@ impl DB {
         Ok(())
     }
 
+    /**
+     * Upsert a list of tracks in the database.
+     * Inserts new tracks and updates existing ones (matched by ID).
+     */
     pub async fn update_tracks(&mut self, tracks: Vec<Track>) -> AnyResult<()> {
         let mut tx = self.connection.begin().await?;
 
@@ -568,6 +586,7 @@ impl DB {
         Ok(playlist)
     }
 
+    /** Set the tracks of a playlist given its ID and tracks IDs */
     pub async fn set_playlist_tracks(
         &mut self,
         id: &String,
@@ -589,6 +608,7 @@ impl DB {
         Ok(playlist)
     }
 
+    /** Update a playlist name by ID */
     pub async fn rename_playlist(&mut self, id: &String, name: String) -> AnyResult<Playlist> {
         sqlx::query("UPDATE playlists SET name = ? WHERE id = ?")
             .bind(&name)
@@ -606,6 +626,7 @@ impl DB {
         Ok(playlist)
     }
 
+    /** Delete a playlist by ID */
     pub async fn delete_playlist(&mut self, id: &String) -> AnyResult<()> {
         sqlx::query("DELETE FROM playlists WHERE id = ?")
             .bind(id)
@@ -615,6 +636,7 @@ impl DB {
         Ok(())
     }
 
+    /** Delete all tracks and playlists from the database, and reset the scan version */
     pub async fn reset(&mut self) -> AnyResult<()> {
         sqlx::query("DELETE FROM tracks;")
             .execute(&mut self.connection)
@@ -628,6 +650,13 @@ impl DB {
         Ok(())
     }
 
+    /**
+     * Scan the selected folders, extract all ID3 tags from them, and update the DB
+     * accordingly. Also imports any M3U playlists found in the scanned directories.
+     *
+     * When `refresh` is true, existing tracks are updated in place and new ones inserted.
+     * When `refresh` is false, only new tracks are inserted.
+     */
     pub async fn scan_library<F>(
         &mut self,
         import_paths: &[PathBuf],
@@ -644,9 +673,11 @@ impl DB {
 
         let mut scan_result = ScanResult::default();
 
+        // Scan all directories for valid files to be scanned and imported
         let mut track_paths = scan_dirs(import_paths, &SUPPORTED_TRACKS_EXTENSIONS);
         let scanned_paths_count = track_paths.len();
 
+        // Remove files that are already in the DB (speedup scan + prevent duplicate errors)
         let existing_ids: HashSet<String> = if refresh {
             HashSet::new()
         } else {
@@ -672,11 +703,13 @@ impl DB {
             scanned_paths_count - track_paths.len()
         );
 
+        // Setup progress tracking for the UI
         let progress = Arc::new(AtomicUsize::new(1));
         let total = track_paths.len();
 
         on_progress(ScanProgress { current: 0, total });
 
+        // Let's get all tracks ID3
         info!("Importing ID3 tags from {} files", total);
         let scan_logger = TimeLogger::new("Scanned all id3 tags".into());
 
@@ -700,6 +733,8 @@ impl DB {
 
         let track_failures = track_paths.len() - scanned_tracks.len();
 
+        // Deduplicate scanned track IDs against both the current batch and existing DB IDs
+        // so symlinks pointing to an already-scanned file no longer collide on UUIDv3
         let mut seen_ids = existing_ids;
         let tracks: Vec<Track> = scanned_tracks
             .into_iter()
@@ -713,6 +748,7 @@ impl DB {
 
         scan_logger.complete();
 
+        // Insert all tracks in the DB
         let db_insert_logger: TimeLogger = TimeLogger::new("Inserted tracks".into());
 
         if refresh {
@@ -727,8 +763,10 @@ impl DB {
 
         db_insert_logger.complete();
 
+        // Now that all tracks are inserted, let's scan for playlists, and import them
         let mut playlist_paths = scan_dirs(import_paths, &SUPPORTED_PLAYLISTS_EXTENSIONS);
 
+        // Ignore playlists that are already in the DB (speedup scan + prevent duplicate errors)
         let existing_playlists_paths = self
             .get_all_playlists()
             .await?
@@ -741,6 +779,7 @@ impl DB {
 
         info!("Found {} playlist(s) to import", playlist_paths.len());
 
+        // Start scanning the content of the playlists and adding them to the DB
         for playlist_path in playlist_paths {
             let res: AnyResult<()> = async {
                 let mut reader = m3u::Reader::open(&playlist_path)?;
@@ -755,10 +794,12 @@ impl DB {
                     .entries()
                     .filter_map(|entry| match entry.ok()? {
                         m3u::Entry::Path(path) => Some(playlist_dir_path.join(path)),
-                        _ => None,
+                        _ => None, // We don't support (yet?) URLs in playlists
                     })
                     .collect();
 
+                // To avoid having to create a TrackByPath DB View,
+                // let's guess the ID of the track with UUID::v3
                 let candidate_track_ids = track_paths
                     .iter()
                     .flat_map(get_track_id_for_path)
@@ -770,6 +811,7 @@ impl DB {
                     .unwrap_or("unknown playlist")
                     .to_owned();
 
+                // Filter imported playlist entries to tracks present in the library DB
                 let existing_tracks = self.get_tracks(&candidate_track_ids).await?;
                 let existing_track_ids: HashSet<String> = existing_tracks
                     .into_iter()
@@ -815,15 +857,18 @@ impl DB {
         Ok(scan_result)
     }
 
+    /** Return the database's library scan status from `app_meta`. */
     pub async fn get_scan_status(&mut self) -> AnyResult<migrations::ScanStatus> {
         migrations::get_scan_status(&mut self.connection).await
     }
 
+    /** Update the database's library scan version in `app_meta`. */
     pub async fn set_scan_version(&mut self, version: u32) -> AnyResult<()> {
         migrations::set_scan_version(&mut self.connection, version).await
     }
 }
 
+/** Write a list of tracks to an M3U playlist file, using paths relative to the playlist directory */
 pub fn write_m3u_playlist(playlist_path: &Path, tracks: &[Track]) -> AnyResult<()> {
     let playlist_dir_path = playlist_path.parent().ok_or_else(|| {
         MuseeksError::IO(std::io::Error::new(

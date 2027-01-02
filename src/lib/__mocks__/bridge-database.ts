@@ -121,7 +121,8 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   }
 
   async updateTrack(track: Track): Promise<Track> {
-    return track;
+    tracks = tracks.map((t) => (t.id === track.id ? { ...track } : t));
+    return { ...track };
   }
 
   async removeTracks(_trackIDs: Array<string>): Promise<Array<Track>> {

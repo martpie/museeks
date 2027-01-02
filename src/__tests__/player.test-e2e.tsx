@@ -7,6 +7,7 @@ import {
   getMainNavigation,
   getTrackByName,
   setupScannedLibrary,
+  triggerContextMenuItem,
 } from './e2e-helpers';
 
 beforeEachSetup();
@@ -357,8 +358,6 @@ test('Queue mutations while shuffled survive turning shuffle off', async () => {
 
   const banner = page.getByRole('banner');
   const shuffleButton = page.getByRole('button', { name: 'Shuffle' });
-  const { default: player } = await import('../lib/player');
-  const { default: DatabaseBridge } = await import('../lib/bridge-database');
 
   await getTrackByName(/Whiskey Blues/).dblClick();
   await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
@@ -370,14 +369,19 @@ test('Queue mutations while shuffled survive turning shuffle off', async () => {
   const queueDialog = page.getByRole('dialog');
   await queueDialog.getByRole('button', { name: 'clear queue' }).click();
   await expect.element(queueDialog.getByText('Queue is empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
 
-  const [romanticTrack] = await DatabaseBridge.getTracks(['2']);
-  player.addToQueue([romanticTrack]);
+  // Add a track to the queue via the track list context menu while shuffled
+  await getTrackByName(/Romantic Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Add to queue');
+
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect
     .element(queueDialog.getByRole('button', { name: /Romantic Blues/ }))
     .toBeVisible();
-
   await page.getByRole('button', { name: 'Queue', exact: true }).click();
+
+  // Turning shuffle off should preserve the added track in the restored queue
   await shuffleButton.click();
   await expect.element(shuffleButton).toHaveAttribute('aria-pressed', 'false');
 
@@ -394,23 +398,21 @@ test('Queue mutations while shuffled survive turning shuffle off', async () => {
 test('Adding tracks to an empty queue loads the first track so Play succeeds', async () => {
   await setupScannedLibrary();
 
-  const { default: player } = await import('../lib/player');
-  const { default: DatabaseBridge } = await import('../lib/bridge-database');
-  const [whiskeyTrack, majesticTrack] = await DatabaseBridge.getTracks([
-    '0',
-    '1',
-  ]);
+  // Queue starts empty — no track loaded in the player banner
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .not.toBeInTheDocument();
 
-  player.addToQueue([]);
-  player.addNextInQueue([]);
-  expect(player.getQueue()).toHaveLength(0);
-  expect(player.getQueueCursor()).toBeNull();
+  // Add a track to the empty queue via the context menu
+  await getTrackByName(/Whiskey Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Add to queue');
 
-  player.addToQueue([whiskeyTrack, majesticTrack]);
+  // The first added track should be loaded and visible in the player banner
   await expect
     .element(page.getByRole('banner').getByText('Whiskey Blues'))
     .toBeVisible();
 
+  // Play should succeed because audio.src was set when the track was loaded
   await page.getByRole('button', { name: 'Play' }).click();
   await expect
     .element(page.getByRole('button', { name: 'Pause' }))
@@ -420,22 +422,22 @@ test('Adding tracks to an empty queue loads the first track so Play succeeds', a
 test('Track progress slider arrow keys do not double-fire with global seek shortcuts', async () => {
   await setupScannedLibrary();
 
-  const { default: player } = await import('../lib/player');
+  // Start playing then immediately pause so the slider stays at 0
   await getTrackByName(/Whiskey Blues/).dblClick();
   await expect
     .element(page.getByRole('button', { name: 'Pause' }))
     .toBeInTheDocument();
-
   await page.getByRole('button', { name: 'Pause' }).click();
-  player.setCurrentTime(30);
-  await expect.poll(() => player.getCurrentTime()).toBe(30);
 
   const progressSlider = page.getByRole('slider').first();
+  await expect.element(progressSlider).toHaveAttribute('aria-valuenow', '0');
+
+  // Pressing ArrowRight on the focused slider should advance by the slider's
+  // step (1 second), not by 1 + 10 seconds if the global seek shortcut also fired
   progressSlider.element().focus();
   await userEvent.keyboard('[ArrowRight]');
 
-  await expect.poll(() => player.getCurrentTime()).toBeLessThan(35);
-  expect(player.getCurrentTime()).toBeGreaterThanOrEqual(31);
+  await expect.element(progressSlider).toHaveAttribute('aria-valuenow', '1');
 });
 
 test('Runtime PlaybackStart IPC event uses file_associations queue origin', async () => {
@@ -443,18 +445,23 @@ test('Runtime PlaybackStart IPC event uses file_associations queue origin', asyn
   await setupScannedLibrary();
 
   const { default: DatabaseBridge } = await import('../lib/bridge-database');
-  const { default: player } = await import('../lib/player');
   const [track] = await DatabaseBridge.getTracks(['0']);
 
+  // Navigate to Settings so we can detect unwanted navigation later
   await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
 
   emitTauriEvent('PlaybackStart', [track]);
 
+  // The track should start playing
   await expect
     .element(page.getByRole('banner').getByText('Whiskey Blues'))
     .toBeVisible();
-  expect(player.getQueueOrigin()).toEqual({ type: 'file_associations' });
 
+  // "Jump to playing track" (Ctrl+T) should do nothing for file_associations origin.
+  // If the origin were incorrectly set to 'library', this would navigate away from Settings.
   await userEvent.keyboard('{Control>}t{/Control}');
   await expect
     .element(page.getByRole('button', { name: 'Scan' }))

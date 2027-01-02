@@ -139,6 +139,7 @@ class Player extends EventEmitter<PlayerEvents> {
 
     this.audio.addEventListener('ended', async () => {
       this.emit('ended');
+      // Auto-advance to next track (passes autoAdvance=true so Repeat One replays)
       await this.next(true);
     });
 
@@ -304,6 +305,11 @@ class Player extends EventEmitter<PlayerEvents> {
     }
   }
 
+  /**
+   * Jump to next track in queue.
+   * When `autoAdvance` is true (natural track end), Repeat One replays the current track.
+   * Manual Next always advances, regardless of Repeat One.
+   */
   async next(autoAdvance = false) {
     if (this.queueCursor === null) {
       return;
@@ -317,6 +323,7 @@ class Player extends EventEmitter<PlayerEvents> {
       this.repeat === 'All' &&
       this.queueCursor === this.queue.length - 1
     ) {
+      // Last track with repeat all -> go to first
       newQueueCursor = 0;
     } else {
       newQueueCursor = this.queueCursor + 1;
@@ -333,6 +340,11 @@ class Player extends EventEmitter<PlayerEvents> {
     }
   }
 
+  /**
+   * Jump to previous track, or restart current track if > 5 seconds.
+   * On the first track with Repeat All, wraps to the last track.
+   * On the first track otherwise, restarts the current track.
+   */
   async previous() {
     if (this.queueCursor === null) {
       return;
@@ -340,6 +352,7 @@ class Player extends EventEmitter<PlayerEvents> {
 
     let newQueueCursor = this.queueCursor;
 
+    // If track started less than 5 seconds ago, play the previous track
     if (this.audio.currentTime < 5) {
       if (this.queueCursor > 0) {
         newQueueCursor = this.queueCursor - 1;
@@ -418,6 +431,10 @@ class Player extends EventEmitter<PlayerEvents> {
     await this.play();
   }
 
+  /**
+   * Add tracks to the end of the queue.
+   * If the queue was empty, loads the first track so Play succeeds.
+   */
   addToQueue(tracks: Track[]) {
     if (tracks.length === 0) {
       return;
@@ -431,6 +448,7 @@ class Player extends EventEmitter<PlayerEvents> {
     }
 
     if (wasEmpty) {
+      // If queue was empty, set cursor to 0 and load the track
       this.queueCursor = 0;
       void this.setTrack(tracks[0]);
       return;
@@ -439,6 +457,10 @@ class Player extends EventEmitter<PlayerEvents> {
     this.emitStateChange();
   }
 
+  /**
+   * Add tracks after the currently playing track.
+   * If the queue was empty, loads the first track so Play succeeds.
+   */
   addNextInQueue(tracks: Track[]) {
     if (tracks.length === 0) {
       return;
@@ -471,11 +493,16 @@ class Player extends EventEmitter<PlayerEvents> {
     this.emitStateChange();
   }
 
+  /**
+   * Remove a track from the queue (relative to the current track).
+   * Also removes it from oldQueue when shuffle is active.
+   */
   removeFromQueue(index: number) {
     if (this.queueCursor === null) {
       return;
     }
 
+    // Convert relative index to absolute
     const absoluteIndex = this.queueCursor + index + 1;
     const [removedTrack] = this.queue.splice(absoluteIndex, 1);
 
@@ -491,6 +518,10 @@ class Player extends EventEmitter<PlayerEvents> {
     this.emitStateChange();
   }
 
+  /**
+   * Clear all tracks after the current one.
+   * Also prunes removed tracks from oldQueue when shuffle is active.
+   */
   clearQueue() {
     if (this.queueCursor === null) {
       return;
@@ -516,6 +547,10 @@ class Player extends EventEmitter<PlayerEvents> {
     this.emitStateChange();
   }
 
+  /**
+   * Set the entire queue (used for reordering).
+   * Also syncs oldQueue when shuffle is active.
+   */
   setQueue(tracks: Track[]) {
     this.queue = tracks;
 
@@ -570,6 +605,11 @@ class Player extends EventEmitter<PlayerEvents> {
   // Shuffle & Repeat
   // ============================================================================
 
+  /**
+   * Toggle shuffle mode.
+   * When enabling, shuffles the queue and backs up the original order to oldQueue.
+   * When disabling, restores the original order from oldQueue.
+   */
   async toggleShuffle() {
     const nextShuffleState = !this.shuffle;
 
@@ -583,11 +623,13 @@ class Player extends EventEmitter<PlayerEvents> {
     const currentTrack = this.queue[this.queueCursor];
 
     if (nextShuffleState) {
+      // Enable shuffle
       const newQueue = shuffleTracks([...this.queue], this.queueCursor);
       this.oldQueue = [...this.queue];
       this.queue = newQueue;
       this.queueCursor = 0;
     } else {
+      // Disable shuffle - restore original order
       const restoredQueue =
         this.oldQueue.length > 0 ? [...this.oldQueue] : [...this.queue];
       const currentTrackIndex = currentTrack
