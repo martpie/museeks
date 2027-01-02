@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vite-plus/test';
 
 import type { Track } from '../../generated/typings';
 import {
+  filterTracks,
   getSortOrder,
   removeRedundantFolders,
   sortTracks,
@@ -153,5 +154,109 @@ describe('sortTracks by Artist', () => {
 
     const asc = sortTracks(tracks, getSortOrder('Artist'), 'Asc');
     expect(asc.map((t) => t.id)).toStrictEqual(['2', '3', '1']);
+  });
+});
+
+describe('filterTracks', () => {
+  const tracks = [
+    makeTrack({
+      id: '1',
+      title: 'Café Bleu',
+      album: 'L’Été',
+      artists: ['Édith Piaf'],
+      genres: ['Chanson'],
+    }),
+    makeTrack({
+      id: '2',
+      title: 'Straße',
+      album: 'Kraftwerk',
+      artists: ['Autobahn'],
+      genres: ['Synth-Pop', 'Electronic'],
+    }),
+  ];
+
+  test('returns the original array untouched when search is empty', () => {
+    expect(filterTracks(tracks, '')).toBe(tracks);
+  });
+
+  test('matches accent-folded title, album, artists, and genres', () => {
+    expect(filterTracks(tracks, 'cafe').map((t) => t.id)).toStrictEqual(['1']);
+    expect(filterTracks(tracks, 'ete').map((t) => t.id)).toStrictEqual(['1']);
+    expect(filterTracks(tracks, 'edith').map((t) => t.id)).toStrictEqual(['1']);
+    expect(filterTracks(tracks, 'strasse').map((t) => t.id)).toStrictEqual([
+      '2',
+    ]);
+    expect(filterTracks(tracks, 'electronic').map((t) => t.id)).toStrictEqual([
+      '2',
+    ]);
+    expect(filterTracks(tracks, 'nonexistent')).toStrictEqual([]);
+  });
+});
+
+describe('sortTracks across all columns', () => {
+  const tracks = [
+    makeTrack({
+      id: '1',
+      title: 'Écho',
+      album: 'Zebra',
+      album_artist: 'Bravo',
+      album_artist_sort: 'Bravo',
+      duration: 240,
+      genres: ['Rock'],
+      disk_no: 2,
+      track_no: 1,
+    }),
+    makeTrack({
+      id: '2',
+      title: 'Alpha',
+      album: 'Alpha Album',
+      album_artist: 'Alpha Artist',
+      album_artist_sort: 'Alpha Artist',
+      duration: 120,
+      genres: ['Blues'],
+      disk_no: 1,
+      track_no: 2,
+    }),
+    makeTrack({
+      id: '3',
+      title: 'Beta',
+      album: 'Alpha Album',
+      album_artist: 'Alpha Artist',
+      album_artist_sort: 'Alpha Artist',
+      duration: 120,
+      genres: ['Jazz'],
+      disk_no: 1,
+      track_no: 1,
+    }),
+  ];
+
+  test('sorts by Title, Duration, Album, and Genre with disk_no and track_no tie-breaking', () => {
+    expect(
+      sortTracks(tracks, getSortOrder('Title'), 'Asc').map((t) => t.id),
+    ).toStrictEqual(['2', '3', '1']);
+    expect(
+      sortTracks(tracks, getSortOrder('Title'), 'Dsc').map((t) => t.id),
+    ).toStrictEqual(['1', '3', '2']);
+
+    expect(
+      sortTracks(tracks, getSortOrder('Duration'), 'Asc').map((t) => t.id),
+    ).toStrictEqual(['3', '2', '1']);
+    expect(
+      sortTracks(tracks, getSortOrder('Duration'), 'Dsc').map((t) => t.id),
+    ).toStrictEqual(['1', '3', '2']);
+
+    expect(
+      sortTracks(tracks, getSortOrder('Album'), 'Asc').map((t) => t.id),
+    ).toStrictEqual(['3', '2', '1']);
+    expect(
+      sortTracks(tracks, getSortOrder('Album'), 'Dsc').map((t) => t.id),
+    ).toStrictEqual(['1', '3', '2']);
+
+    expect(
+      sortTracks(tracks, getSortOrder('Genre'), 'Asc').map((t) => t.id),
+    ).toStrictEqual(['2', '3', '1']);
+    expect(
+      sortTracks(tracks, getSortOrder('Genre'), 'Dsc').map((t) => t.id),
+    ).toStrictEqual(['1', '3', '2']);
   });
 });

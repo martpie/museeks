@@ -3,11 +3,14 @@ import { page, userEvent } from 'vite-plus/test/browser';
 
 import {
   beforeEachSetup,
+  getLastContextMenuItems,
   getMainNavigation,
   getSortButton,
   getTrackAt,
   getTrackByName,
+  setTauriInvokeHandler,
   setupScannedLibrary,
+  triggerContextMenuItem,
 } from './e2e-helpers';
 
 beforeEachSetup();
@@ -283,4 +286,254 @@ test('Outdated scan version shows reasons in Library settings and supports dismi
     await ConfigBridge.set('library_folders', []);
     vi.restoreAllMocks();
   }
+});
+
+test('Column headers sort by Duration, Album, Genre, and Artist with compilation grouping', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const { default: queryClient } = await import('../lib/query-client');
+  const baseTracks = await DatabaseBridge.getAllTracks();
+  const customTracks = [
+    {
+      ...baseTracks[0],
+      id: 'c1',
+      title: 'Zeta Song',
+      album: 'Bravo Album',
+      album_artist: 'The Beatles',
+      album_artist_sort: 'Beatles',
+      artists: ['The Beatles'],
+      genres: ['rock'],
+      duration: 240,
+      track_no: 1,
+      is_compilation: false,
+    },
+    {
+      ...baseTracks[1],
+      id: 'c2',
+      title: 'Alpha Song',
+      album: 'Soundtrack',
+      album_artist: 'Various Artists',
+      album_artist_sort: 'Various Artists',
+      artists: ['Smash Mouth'],
+      genres: ['ambient'],
+      duration: 120,
+      track_no: 2,
+      is_compilation: true,
+    },
+    {
+      ...baseTracks[2],
+      id: 'c3',
+      title: 'Middle Song',
+      album: 'Soundtrack',
+      album_artist: 'Various Artists',
+      album_artist_sort: 'Various Artists',
+      artists: ['Air'],
+      genres: ['jazz'],
+      duration: 360,
+      track_no: 1,
+      is_compilation: true,
+    },
+  ];
+
+  const allTracksSpy = vi
+    .spyOn(DatabaseBridge, 'getAllTracks')
+    .mockResolvedValue(customTracks);
+
+  try {
+    await queryClient.invalidateQueries({ queryKey: ['all_tracks'] });
+
+    await expect.element(getTrackAt(0)).toMatchTextContent('Zeta Song');
+    await expect.element(getTrackAt(1)).toMatchTextContent('Middle Song');
+    await expect.element(getTrackAt(2)).toMatchTextContent('Alpha Song');
+
+    await getSortButton('Duration').click();
+    await expect.element(getTrackAt(0)).toMatchTextContent('Alpha Song');
+    await expect.element(getTrackAt(1)).toMatchTextContent('Zeta Song');
+    await expect.element(getTrackAt(2)).toMatchTextContent('Middle Song');
+
+    await getSortButton('Duration').click();
+    await expect.element(getTrackAt(0)).toMatchTextContent('Middle Song');
+    await expect.element(getTrackAt(2)).toMatchTextContent('Alpha Song');
+
+    await getSortButton('Album').click();
+    await expect.element(getTrackAt(0)).toMatchTextContent('Zeta Song');
+    await expect.element(getTrackAt(1)).toMatchTextContent('Middle Song');
+    await expect.element(getTrackAt(2)).toMatchTextContent('Alpha Song');
+
+    await getSortButton('Genre').click();
+    await expect.element(getTrackAt(0)).toMatchTextContent('Alpha Song');
+    await expect.element(getTrackAt(1)).toMatchTextContent('Middle Song');
+    await expect.element(getTrackAt(2)).toMatchTextContent('Zeta Song');
+  } finally {
+    allTracksSpy.mockRestore();
+  }
+});
+
+test('Search persists across Library, Artists, and Playlists views and Ctrl+F focuses search', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('All Blues', ['0', '1', '2']);
+
+  await userEvent.keyboard('{ControlOrMeta>}f{/ControlOrMeta}');
+  const search = page.getByRole('textbox', { name: 'Search library' });
+  expect(document.activeElement).toBe(search.element());
+
+  await search.fill('Romantic');
+  await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  await expect.element(getTrackByName(/Whiskey Blues/)).not.toBeInTheDocument();
+
+  await getMainNavigation().getByRole('link', { name: 'Playlists' }).click();
+  await expect.element(search).toHaveValue('Romantic');
+  await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  await expect.element(getTrackByName(/Whiskey Blues/)).not.toBeInTheDocument();
+
+  await getMainNavigation().getByRole('link', { name: 'Artists' }).click();
+  await expect.element(search).toHaveValue('Romantic');
+  await expect
+    .element(page.getByRole('status'))
+    .toMatchTextContent('Your search returned no results');
+
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect.element(getTrackByName(/Whiskey Blues/)).toBeInTheDocument();
+});
+
+test('Multi-select context menu supports queue, playlist, search, edit, and remove actions', async () => {
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  await DatabaseBridge.createPlaylist('Road Trip', []);
+  await setupScannedLibrary();
+
+  // Select two tracks and open context menu — header shows selection count
+  await getTrackAt(0).click();
+  await getTrackAt(1).click({ modifiers: ['Shift'] });
+  await getTrackAt(1).click({ button: 'right' });
+
+  await expect.poll(() => getLastContextMenuItems().length).toBeGreaterThan(0);
+  expect(
+    getLastContextMenuItems().some((item) => item.text === '2 tracks selected'),
+  ).toBe(true);
+
+  // "Add to queue" — verify via the queue dialog UI
+  await triggerContextMenuItem('Add to queue');
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  const queueDialog = page.getByRole('dialog');
+  await expect
+    .element(queueDialog.getByText('Whiskey Blues'))
+    .toBeVisible();
+  await expect
+    .element(queueDialog.getByText('Majestic Blues'))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+
+  // "Play next" — verify via the queue dialog UI
+  await getTrackAt(2).click();
+  await getTrackAt(2).click({ button: 'right' });
+  await triggerContextMenuItem('Play next');
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  const queueItems = queueDialog.getByRole('list').getByRole('button');
+  await expect.element(queueItems.nth(0)).toMatchTextContent('Romantic Blues');
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+
+  // Add to existing playlist — verify by navigating to the playlist
+  await getTrackAt(2).click();
+  await getTrackAt(2).click({ button: 'right' });
+  await triggerContextMenuItem('Road Trip');
+  await getMainNavigation().getByRole('link', { name: 'Playlists' }).click();
+  await page.getByRole('link', { name: 'Road Trip' }).click();
+  await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
+
+  // "Create new playlist..." — verify a new playlist appears in the sidebar
+  await getTrackAt(0).click();
+  await getTrackAt(0).click({ button: 'right' });
+  await triggerContextMenuItem('Create new playlist...');
+  await getMainNavigation().getByRole('link', { name: 'Playlists' }).click();
+  await expect
+    .element(page.getByRole('link', { name: 'New playlist' }))
+    .toBeVisible();
+  await getMainNavigation().getByRole('link', { name: 'Library' }).click();
+
+  // Search action — verify the search input is populated
+  await getTrackAt(0).click();
+  await getTrackAt(0).click({ button: 'right' });
+  await triggerContextMenuItem('Search for "Jean-Paul-V"');
+  await expect
+    .element(page.getByRole('textbox', { name: 'Search library' }))
+    .toHaveValue('Jean-Paul-V');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+
+  // Remove from library — Cancel keeps the track, Remove deletes it
+  await getTrackByName(/Romantic Blues/).click();
+  await getTrackByName(/Romantic Blues/).click({ button: 'right' });
+
+  setTauriInvokeHandler('plugin:dialog|message', () => 'Cancel');
+  await triggerContextMenuItem('Remove from library');
+  await expect.element(getTrackByName(/Romantic Blues/)).toBeInTheDocument();
+
+  await getTrackByName(/Romantic Blues/).click({ button: 'right' });
+  setTauriInvokeHandler('plugin:dialog|message', () => 'Remove');
+  await triggerContextMenuItem('Remove from library');
+  await expect
+    .element(getTrackByName(/Romantic Blues/))
+    .not.toBeInTheDocument();
+
+  // Edit track — verify navigation to the edit form
+  await getTrackByName(/Whiskey Blues/).click();
+  await getTrackByName(/Whiskey Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Edit track');
+  await expect.element(page.getByText('Edit "Whiskey Blues"')).toBeVisible();
+});
+
+test('Track detail form edits all metadata fields and Cancel discards changes', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const tracks = await DatabaseBridge.getAllTracks();
+
+  // Cancel discards changes: edit a field, cancel, re-navigate — value unchanged
+  window.location.hash = `#/tracks/${tracks[0].id}`;
+  await expect.element(page.getByLabelText('Duration')).toBeDisabled();
+  await expect.element(page.getByLabelText('Path')).toBeDisabled();
+
+  const originalTitle = await page.getByLabelText('Title').inputValue();
+  await page.getByLabelText('Title').fill('Unsaved Title');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${tracks[0].id}`;
+  await expect.element(page.getByLabelText('Title')).toHaveValue(originalTitle);
+
+  // Save persists all fields: edit, save, re-navigate — values reflected
+  window.location.hash = `#/tracks/${tracks[1].id}`;
+  await page.getByLabelText('Title').fill('Edited Song');
+  await page.getByLabelText('Album', { exact: true }).fill('Edited Album');
+  await page.getByLabelText('Track Artists').fill('Artist One,Artist Two');
+  await page.getByLabelText('Genre').fill('Jazz,Soul');
+  await page.getByLabelText('Year').fill('2021');
+  await page.getByLabelText('Track Nº').fill('3');
+  await page.getByLabelText('Disk Nº').fill('2');
+  await page.getByRole('checkbox', { name: 'Compilation' }).click();
+
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // Re-navigate to verify persistence (mock bridge is stateful)
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${tracks[1].id}`;
+  await expect.element(page.getByLabelText('Title')).toHaveValue('Edited Song');
+  await expect
+    .element(page.getByLabelText('Album', { exact: true }))
+    .toHaveValue('Edited Album');
+  await expect
+    .element(page.getByLabelText('Track Artists'))
+    .toHaveValue('Artist One,Artist Two');
+  await expect
+    .element(page.getByLabelText('Genre'))
+    .toHaveValue('Jazz,Soul');
+  await expect.element(page.getByLabelText('Year')).toHaveValue(2021);
+  await expect.element(page.getByLabelText('Track Nº')).toHaveValue(3);
+  await expect.element(page.getByLabelText('Disk Nº')).toHaveValue(2);
+  await expect
+    .element(page.getByRole('checkbox', { name: 'Compilation' }))
+    .toBeChecked();
 });
