@@ -51,3 +51,19 @@ vp run clippy                 # Rust linting
 - **Layout**: Put Tauri commands and desktop integrations (file associations, sleep blocker, menus, etc.) in `src-tauri/src/plugins/`; put core domain/database logic in `src-tauri/src/libs/`.
 - **Adding Tauri commands**: Register every new command in `src-tauri/build.rs` and allow it in `src-tauri/capabilities/main.json`.
 - **SQLite migrations**: Existing files in `src-tauri/src/migrations/` are frozen — add a new migration file instead of editing past ones. Prefer `DEFAULT` column values over backfills (users rescan their library).
+
+## Scope Discipline
+
+**Make the smallest change that solves the problem.** Agents tend to over-refactor — touching code adjacent to the fix "while we're here." This causes review fatigue, introduces regressions, and destroys context.
+
+- **Fix the bug, nothing else.** If a PR fixes a playback bug, it should not also rewrite `get_tracks`, restructure queue management, or remove doc comments. Those are separate concerns.
+- **Don't clean up while fixing.** Comment removal, renaming, reformatting, and restructuring are independent changes. They deserve their own PRs, not to be bundled with bug fixes.
+- **If you notice something improvable, note it — don't change it.** Mention it in the PR description or create an issue. Let the maintainer decide if it's worth addressing.
+- **One PR = one concern.** Bug fixes, refactoring, and cleanup should be separate PRs. This makes review faster, reverts cleaner, and history more useful.
+- **Resist the urge to "improve" code you're touching.** If the code works and isn't part of the bug, leave it alone — even if you would have written it differently.
+
+## Preserving Documentation During Refactoring
+
+- **Never remove existing doc comments or explanatory comments during refactoring** unless replacing them with equivalent or better documentation. When moving code between files, move the comments too.
+- **Platform-specific notes, upstream issue links, and "why not the obvious approach" comments are load-bearing institutional knowledge.** Their removal silently loses context that took significant effort to acquire. If a comment is outdated, update it — don't delete it.
+- See `.agents/skills/why-comments/SKILL.md` for detailed guidance on writing and preserving comments.

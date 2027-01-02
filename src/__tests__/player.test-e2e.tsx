@@ -3,9 +3,11 @@ import { page, userEvent } from 'vite-plus/test/browser';
 
 import {
   beforeEachSetup,
+  emitTauriEvent,
   getMainNavigation,
   getTrackByName,
   setupScannedLibrary,
+  triggerContextMenuItem,
 } from './e2e-helpers';
 
 beforeEachSetup();
@@ -270,4 +272,198 @@ test('Jump to playing track navigates back to the queue origin (library, playlis
     )
     .toHaveAttribute('data-status', 'active');
   await expect.element(getTrackByName(/Majestic Blues/)).toBeInTheDocument();
+});
+
+test('Repeat One replays on track end, while manual Next still advances', async () => {
+  await setupScannedLibrary();
+
+  const banner = page.getByRole('banner');
+  const nextButton = page.getByRole('button', { name: 'Next' });
+  const repeatButton = page.getByRole('button', { name: 'Repeat' });
+  const { default: player } = await import('../lib/player');
+
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  await repeatButton.click();
+  await repeatButton.click();
+  await expect.element(repeatButton).toHaveAttribute('aria-pressed', 'mixed');
+
+  await expect.poll(() => player.getCurrentTime()).toBeGreaterThan(0);
+  player.setCurrentTime(9999);
+
+  await expect.poll(() => player.getCurrentTime()).toBeLessThan(2);
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+
+  await nextButton.click();
+  await expect.element(banner.getByText('Majestic Blues')).toBeVisible();
+
+  await nextButton.click();
+  await expect.element(banner.getByText('Romantic Blues')).toBeVisible();
+
+  await nextButton.click();
+  await expect
+    .element(page.getByRole('button', { name: 'Play' }))
+    .toBeInTheDocument();
+  await expect
+    .element(banner.getByText('Romantic Blues'))
+    .not.toBeInTheDocument();
+});
+
+test('Previous restarts current track at >=5s, restarts first track on Repeat None, and wraps on Repeat All', async () => {
+  await setupScannedLibrary();
+
+  const banner = page.getByRole('banner');
+  const prevButton = page.getByRole('button', { name: 'Previous' });
+  const nextButton = page.getByRole('button', { name: 'Next' });
+  const repeatButton = page.getByRole('button', { name: 'Repeat' });
+  const { default: player } = await import('../lib/player');
+
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  await prevButton.click();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+
+  await nextButton.click();
+  await expect.element(banner.getByText('Majestic Blues')).toBeVisible();
+
+  player.setCurrentTime(10);
+  await expect.poll(() => player.getCurrentTime()).toBeGreaterThanOrEqual(9);
+
+  await prevButton.click();
+  await expect.element(banner.getByText('Majestic Blues')).toBeVisible();
+  await expect.poll(() => player.getCurrentTime()).toBeLessThan(5);
+
+  await prevButton.click();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  await repeatButton.click();
+  await expect.element(repeatButton).toHaveAttribute('aria-pressed', 'true');
+  await prevButton.click();
+  await expect.element(banner.getByText('Romantic Blues')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+});
+
+test('Queue mutations while shuffled survive turning shuffle off', async () => {
+  await setupScannedLibrary();
+
+  const banner = page.getByRole('banner');
+  const shuffleButton = page.getByRole('button', { name: 'Shuffle' });
+
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+
+  await shuffleButton.click();
+  await expect.element(shuffleButton).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Queue' }).click();
+  const queueDialog = page.getByRole('dialog');
+  await queueDialog.getByRole('button', { name: 'clear queue' }).click();
+  await expect.element(queueDialog.getByText('Queue is empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+
+  // Add a track to the queue via the track list context menu while shuffled
+  await getTrackByName(/Romantic Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Add to queue');
+
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect
+    .element(queueDialog.getByRole('button', { name: /Romantic Blues/ }))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+
+  // Turning shuffle off should preserve the added track in the restored queue
+  await shuffleButton.click();
+  await expect.element(shuffleButton).toHaveAttribute('aria-pressed', 'false');
+
+  await expect.element(banner.getByText('Whiskey Blues')).toBeVisible();
+  await page.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect
+    .element(queueDialog.getByRole('button', { name: /Romantic Blues/ }))
+    .toBeVisible();
+  await expect
+    .element(queueDialog.getByRole('button', { name: /Majestic Blues/ }))
+    .not.toBeInTheDocument();
+});
+
+test('Adding tracks to an empty queue loads the first track so Play succeeds', async () => {
+  await setupScannedLibrary();
+
+  // Queue starts empty — no track loaded in the player banner
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .not.toBeInTheDocument();
+
+  // Add a track to the empty queue via the context menu
+  await getTrackByName(/Whiskey Blues/).click({ button: 'right' });
+  await triggerContextMenuItem('Add to queue');
+
+  // The first added track should be loaded and visible in the player banner
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .toBeVisible();
+
+  // Play should succeed because audio.src was set when the track was loaded
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+});
+
+test('Track progress slider arrow keys do not double-fire with global seek shortcuts', async () => {
+  await setupScannedLibrary();
+
+  // Start playing then immediately pause so the slider stays at 0
+  await getTrackByName(/Whiskey Blues/).dblClick();
+  await expect
+    .element(page.getByRole('button', { name: 'Pause' }))
+    .toBeInTheDocument();
+  await page.getByRole('button', { name: 'Pause' }).click();
+
+  const progressSlider = page.getByRole('slider').first();
+  await expect.element(progressSlider).toHaveAttribute('aria-valuenow', '0');
+
+  // Pressing ArrowRight on the focused slider should advance by the slider's
+  // step (1 second), not by 1 + 10 seconds if the global seek shortcut also fired
+  progressSlider.element().focus();
+  await userEvent.keyboard('[ArrowRight]');
+
+  await expect.element(progressSlider).toHaveAttribute('aria-valuenow', '1');
+});
+
+test('Runtime PlaybackStart IPC event uses file_associations queue origin', async () => {
+  window.__MUSEEKS_PLATFORM = 'linux';
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const [track] = await DatabaseBridge.getTracks(['0']);
+
+  // Navigate to Settings so we can detect unwanted navigation later
+  await getMainNavigation().getByRole('link', { name: 'Settings' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
+
+  emitTauriEvent('PlaybackStart', [track]);
+
+  // The track should start playing
+  await expect
+    .element(page.getByRole('banner').getByText('Whiskey Blues'))
+    .toBeVisible();
+
+  // "Jump to playing track" (Ctrl+T) should do nothing for file_associations origin.
+  // If the origin were incorrectly set to 'library', this would navigate away from Settings.
+  await userEvent.keyboard('{Control>}t{/Control}');
+  await expect
+    .element(page.getByRole('button', { name: 'Scan' }))
+    .toBeInTheDocument();
 });

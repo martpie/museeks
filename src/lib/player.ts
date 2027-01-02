@@ -139,8 +139,8 @@ class Player extends EventEmitter<PlayerEvents> {
 
     this.audio.addEventListener('ended', async () => {
       this.emit('ended');
-      // Auto-advance to next track
-      await this.next();
+      // Auto-advance to next track (passes autoAdvance=true so Repeat One replays)
+      await this.next(true);
     });
 
     this.audio.addEventListener('error', () => {
@@ -286,6 +286,7 @@ class Player extends EventEmitter<PlayerEvents> {
     this.audio.pause();
 
     this.queue = [];
+    this.oldQueue = [];
     this.queueCursor = null;
     this.queueOrigin = null;
     this.emit('stop');
@@ -305,16 +306,18 @@ class Player extends EventEmitter<PlayerEvents> {
   }
 
   /**
-   * Jump to next track in queue
+   * Jump to next track in queue.
+   * When `autoAdvance` is true (natural track end), Repeat One replays the current track.
+   * Manual Next always advances, regardless of Repeat One.
    */
-  async next() {
+  async next(autoAdvance = false) {
     if (this.queueCursor === null) {
       return;
     }
 
     let newQueueCursor: number;
 
-    if (this.repeat === 'One') {
+    if (this.repeat === 'One' && autoAdvance === true) {
       newQueueCursor = this.queueCursor;
     } else if (
       this.repeat === 'All' &&
@@ -338,7 +341,9 @@ class Player extends EventEmitter<PlayerEvents> {
   }
 
   /**
-   * Jump to previous track, or restart current track if > 5 seconds
+   * Jump to previous track, or restart current track if > 5 seconds.
+   * On the first track with Repeat All, wraps to the last track.
+   * On the first track otherwise, restarts the current track.
    */
   async previous() {
     if (this.queueCursor === null) {
@@ -349,7 +354,13 @@ class Player extends EventEmitter<PlayerEvents> {
 
     // If track started less than 5 seconds ago, play the previous track
     if (this.audio.currentTime < 5) {
-      newQueueCursor = this.queueCursor - 1;
+      if (this.queueCursor > 0) {
+        newQueueCursor = this.queueCursor - 1;
+      } else if (this.repeat === 'All' && this.queue.length > 0) {
+        newQueueCursor = this.queue.length - 1;
+      } else {
+        newQueueCursor = 0;
+      }
     }
 
     const track = this.queue[newQueueCursor];
@@ -421,35 +432,70 @@ class Player extends EventEmitter<PlayerEvents> {
   }
 
   /**
-   * Add tracks to the end of the queue
+   * Add tracks to the end of the queue.
+   * If the queue was empty, loads the first track so Play succeeds.
    */
   addToQueue(tracks: Track[]) {
+    if (tracks.length === 0) {
+      return;
+    }
+
+    const wasEmpty = this.queueCursor === null;
     this.queue = [...this.queue, ...tracks];
 
-    // If queue was empty, set cursor to 0
-    if (this.queueCursor === null && tracks.length > 0) {
+    if (this.shuffle) {
+      this.oldQueue = [...this.oldQueue, ...tracks];
+    }
+
+    if (wasEmpty) {
+      // If queue was empty, set cursor to 0 and load the track
       this.queueCursor = 0;
+      void this.setTrack(tracks[0]);
+      return;
     }
 
     this.emitStateChange();
   }
 
   /**
-   * Add tracks after the currently playing track
+   * Add tracks after the currently playing track.
+   * If the queue was empty, loads the first track so Play succeeds.
    */
   addNextInQueue(tracks: Track[]) {
+    if (tracks.length === 0) {
+      return;
+    }
+
     if (this.queueCursor === null) {
-      this.queue = tracks;
+      this.queue = [...tracks];
+      if (this.shuffle) {
+        this.oldQueue = [...tracks];
+      }
       this.queueCursor = 0;
-    } else {
-      this.queue.splice(this.queueCursor + 1, 0, ...tracks);
+      void this.setTrack(tracks[0]);
+      return;
+    }
+
+    this.queue.splice(this.queueCursor + 1, 0, ...tracks);
+
+    if (this.shuffle) {
+      const currentTrackID = this.queue[this.queueCursor]?.id;
+      const oldIndex = this.oldQueue.findIndex(
+        (track) => track.id === currentTrackID,
+      );
+      if (oldIndex !== -1) {
+        this.oldQueue.splice(oldIndex + 1, 0, ...tracks);
+      } else {
+        this.oldQueue = [...this.oldQueue, ...tracks];
+      }
     }
 
     this.emitStateChange();
   }
 
   /**
-   * Remove a track from the queue
+   * Remove a track from the queue (relative to the current track).
+   * Also removes it from oldQueue when shuffle is active.
    */
   removeFromQueue(index: number) {
     if (this.queueCursor === null) {
@@ -458,12 +504,23 @@ class Player extends EventEmitter<PlayerEvents> {
 
     // Convert relative index to absolute
     const absoluteIndex = this.queueCursor + index + 1;
-    this.queue.splice(absoluteIndex, 1);
+    const [removedTrack] = this.queue.splice(absoluteIndex, 1);
+
+    if (this.shuffle && removedTrack !== undefined) {
+      const oldIndex = this.oldQueue.findIndex(
+        (track) => track.id === removedTrack.id,
+      );
+      if (oldIndex !== -1) {
+        this.oldQueue.splice(oldIndex, 1);
+      }
+    }
+
     this.emitStateChange();
   }
 
   /**
-   * Clear all tracks after the current one
+   * Clear all tracks after the current one.
+   * Also prunes removed tracks from oldQueue when shuffle is active.
    */
   clearQueue() {
     if (this.queueCursor === null) {
@@ -471,14 +528,55 @@ class Player extends EventEmitter<PlayerEvents> {
     }
 
     this.queue = this.queue.slice(0, this.queueCursor + 1);
+
+    if (this.shuffle) {
+      const remainingCounts = new Map<string, number>();
+      for (const track of this.queue) {
+        remainingCounts.set(track.id, (remainingCounts.get(track.id) ?? 0) + 1);
+      }
+      this.oldQueue = this.oldQueue.filter((track) => {
+        const count = remainingCounts.get(track.id) ?? 0;
+        if (count > 0) {
+          remainingCounts.set(track.id, count - 1);
+          return true;
+        }
+        return false;
+      });
+    }
+
     this.emitStateChange();
   }
 
   /**
-   * Set the entire queue (used for reordering)
+   * Set the entire queue (used for reordering).
+   * Also syncs oldQueue when shuffle is active.
    */
   setQueue(tracks: Track[]) {
     this.queue = tracks;
+
+    if (this.shuffle) {
+      const newCounts = new Map<string, number>();
+      for (const track of tracks) {
+        newCounts.set(track.id, (newCounts.get(track.id) ?? 0) + 1);
+      }
+      const syncedOldQueue = this.oldQueue.filter((track) => {
+        const count = newCounts.get(track.id) ?? 0;
+        if (count > 0) {
+          newCounts.set(track.id, count - 1);
+          return true;
+        }
+        return false;
+      });
+      for (const track of tracks) {
+        const count = newCounts.get(track.id) ?? 0;
+        if (count > 0) {
+          syncedOldQueue.push(track);
+          newCounts.set(track.id, count - 1);
+        }
+      }
+      this.oldQueue = syncedOldQueue;
+    }
+
     this.emitStateChange();
   }
 
@@ -508,7 +606,9 @@ class Player extends EventEmitter<PlayerEvents> {
   // ============================================================================
 
   /**
-   * Toggle shuffle mode
+   * Toggle shuffle mode.
+   * When enabling, shuffles the queue and backs up the original order to oldQueue.
+   * When disabling, restores the original order from oldQueue.
    */
   async toggleShuffle() {
     const nextShuffleState = !this.shuffle;
@@ -520,21 +620,28 @@ class Player extends EventEmitter<PlayerEvents> {
       return;
     }
 
-    const trackPlayingID = this.queue[this.queueCursor].id;
+    const currentTrack = this.queue[this.queueCursor];
 
     if (nextShuffleState) {
       // Enable shuffle
       const newQueue = shuffleTracks([...this.queue], this.queueCursor);
-      this.oldQueue = this.queue;
+      this.oldQueue = [...this.queue];
       this.queue = newQueue;
       this.queueCursor = 0;
     } else {
       // Disable shuffle - restore original order
-      const currentTrackIndex = this.oldQueue.findIndex(
-        (track) => track.id === trackPlayingID,
-      );
-      this.queue = [...this.oldQueue];
-      this.queueCursor = currentTrackIndex;
+      const restoredQueue =
+        this.oldQueue.length > 0 ? [...this.oldQueue] : [...this.queue];
+      const currentTrackIndex = currentTrack
+        ? restoredQueue.findIndex((track) => track.id === currentTrack.id)
+        : -1;
+      this.queue = restoredQueue;
+      this.queueCursor =
+        currentTrackIndex !== -1
+          ? currentTrackIndex
+          : restoredQueue.length > 0
+            ? 0
+            : null;
     }
 
     this.shuffle = nextShuffleState;

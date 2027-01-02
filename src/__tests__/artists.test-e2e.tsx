@@ -219,3 +219,31 @@ test('Track edit form updates album_artist_sort and resets it when album_artist 
     vi.restoreAllMocks();
   }
 });
+
+test('Track edit form preserves null Year as empty input and saves null when cleared', async () => {
+  await setupScannedLibrary();
+
+  const { default: DatabaseBridge } = await import('../lib/bridge-database');
+  const tracks = await DatabaseBridge.getAllTracks();
+  const track = tracks[0];
+
+  // Set a track's year to null via the bridge, then verify the form renders it as empty (not "0")
+  await DatabaseBridge.updateTrack({ ...track, year: null });
+  window.location.hash = `#/tracks/${track.id}`;
+  const yearInput = page.getByLabelText('Year');
+  await expect.element(yearInput).toHaveValue(null);
+
+  // Enter a year and save — re-navigating should show the persisted value
+  await yearInput.fill('1999');
+  await page.getByRole('button', { name: 'Save' }).click();
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${track.id}`;
+  await expect.element(page.getByLabelText('Year')).toHaveValue(1999);
+
+  // Clear the year and save — re-navigating should show empty (null), not "0"
+  await page.getByLabelText('Year').clear();
+  await page.getByRole('button', { name: 'Save' }).click();
+  window.location.hash = '#/library';
+  window.location.hash = `#/tracks/${track.id}`;
+  await expect.element(page.getByLabelText('Year')).toHaveValue(null);
+});

@@ -67,47 +67,51 @@ pub fn get_tracks_from_args(args: Vec<String>) -> Option<Vec<Track>> {
 
     // NOTICE: `args` may include URL protocol (`your-app-protocol://`)
     // or arguments (`--`) if your app supports them.
-    // files may also be passed as `file://path/to/file`
+    // Files may also be passed as `file://path/to/file`.
+    //
+    // Platform-specific input formats:
+    // - Windows: `C:\users\someone\music\song.mp3` (plain path, may parse as URL with scheme "c")
+    // - Windows: `file:///C:/users/someone/music/song.mp3` (file:// URL)
+    // - Linux: `/home/someone/music/song.mp3` (plain path, does not parse as URL)
+    // - Linux: `file:///home/someone/music/song.mp3` (file:// URL, may contain %20 etc.)
+    // - macOS: typically via RunEvent::Opened (see handle_run_event), not command-line args
+    //
+    // Historical note: the old code avoided `Url::to_file_path()` due to
+    // https://github.com/servo/rust-url/issues/450 (UNC paths on Windows, url v1.x).
+    // The project now uses url v2.x where this is fixed, and the macOS code path
+    // (handle_run_event) already uses `to_file_path()` successfully.
+    // A fallback to `PathBuf::from` is kept for safety.
     for maybe_file in stripped_from_executable {
         // skip flags like -f or --flag
         if maybe_file.starts_with("-") {
             continue;
         }
 
-        // handle `file://` path urls and other C:\... paths
-        if let Ok(_) = tauri::Url::parse(&maybe_file) {
-            // We cannot use `Url::to_file_path` here, because it will fail on
-            // Windows as it does not provide UNC
-            // https://github.com/servo/rust-url/issues/450
-
-            let path = match PathBuf::from(&maybe_file).canonicalize() {
+        let candidate_path = match tauri::Url::parse(&maybe_file) {
+            // Handle `file://` URLs: convert to a proper file path.
+            // This fixes percent-encoded characters (e.g. %20 for spaces) on Linux/macOS.
+            // Falls back to the raw string if to_file_path() fails (e.g. UNC paths).
+            Ok(url) if url.scheme() == "file" => match url.to_file_path() {
                 Ok(path) => path,
-                Err(err) => {
-                    println!(
-                        "[file_associations] Failed to canonicalize path {:?}: {:?}",
-                        maybe_file, err
-                    );
-                    continue;
-                }
-            };
+                Err(_) => PathBuf::from(&maybe_file),
+            },
+            // Handle plain paths (Windows `C:\...`, Linux `/home/...`) and
+            // non-file URL schemes (which will fail canonicalization and be skipped).
+            _ => PathBuf::from(&maybe_file),
+        };
 
-            paths.push(path);
-        }
-        // Handle classic /path/to/file, like on Linux
-        else {
-            let path = match PathBuf::from(&maybe_file).canonicalize() {
-                Ok(path) => path,
-                Err(err) => {
-                    println!(
-                        "[file_associations] Invalid argument {:?}: {:?}",
-                        maybe_file, err
-                    );
-                    continue;
-                }
-            };
+        let path = match candidate_path.canonicalize() {
+            Ok(path) => path,
+            Err(err) => {
+                println!(
+                    "[file_associations] Invalid argument {:?}: {:?}",
+                    maybe_file, err
+                );
+                continue;
+            }
+        };
 
-            paths.push(path);
-        }
+        paths.push(path);
     }
 
     println!("[file_associations] Found those valid paths: {:?}", &paths);

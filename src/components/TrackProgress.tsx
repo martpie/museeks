@@ -6,6 +6,7 @@ import type { Track } from '../generated/typings';
 import useFormattedDuration from '../hooks/useFormattedDuration';
 import usePlayingTrackCurrentTime from '../hooks/usePlayingTrackCurrentTime';
 import player from '../lib/player';
+import { stopPropagation } from '../lib/utils-events';
 
 type Props = {
   trackPlaying: Track;
@@ -53,6 +54,7 @@ export default function TrackProgress(props: Props) {
       max={trackPlaying.duration}
       step={1}
       value={elapsed}
+      onKeyDown={stopPropagation}
       onValueChange={jumpAudioTo}
     >
       <Slider.Control

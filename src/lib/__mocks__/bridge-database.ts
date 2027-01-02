@@ -121,7 +121,8 @@ class DatabaseBridge implements DatabaseBridgeInterface {
   }
 
   async updateTrack(track: Track): Promise<Track> {
-    return track;
+    tracks = tracks.map((t) => (t.id === track.id ? { ...track } : t));
+    return { ...track };
   }
 
   async removeTracks(_trackIDs: Array<string>): Promise<Array<Track>> {
@@ -190,7 +191,7 @@ class DatabaseBridge implements DatabaseBridgeInterface {
       id: String(nextPlaylistId++),
       name,
       grouping_label: mockGroupingLabel(name),
-      tracks: [...ids],
+      tracks: [...new Set(ids)],
       import_path: null,
     };
     playlists = [...playlists, playlist];
@@ -210,8 +211,9 @@ class DatabaseBridge implements DatabaseBridgeInterface {
     trackIDs: Array<string>,
   ): Promise<Playlist> {
     await this.getPlaylist(id);
+    const uniqueTrackIDs = [...new Set(trackIDs)];
     playlists = playlists.map((p) =>
-      p.id === id ? { ...p, tracks: [...trackIDs] } : p,
+      p.id === id ? { ...p, tracks: uniqueTrackIDs } : p,
     );
     return this.getPlaylist(id);
   }

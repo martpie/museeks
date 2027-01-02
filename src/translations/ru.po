@@ -39,7 +39,7 @@ msgstr "Обновить все треки?"
 #: src/api/LibraryAPI.ts:75
 #: src/components/TrackList.tsx:422
 #: src/routes/settings.library.tsx:170
-#: src/routes/tracks.$trackID.tsx:284
+#: src/routes/tracks.$trackID.tsx:287
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -140,7 +140,7 @@ msgid "Artists"
 msgstr "Исполнители"
 
 #: src/components/Navigation.tsx:57
-#: src/routes/playlists.tsx:166
+#: src/routes/playlists.tsx:173
 #: src/routes/settings.ui.tsx:151
 msgid "Playlists"
 msgstr "Плейлисты"
@@ -207,7 +207,7 @@ msgid "Create new playlist..."
 msgstr "Создать новый плейлист..."
 
 #: src/components/TrackList.tsx:276
-#: src/routes/playlists.tsx:63
+#: src/routes/playlists.tsx:65
 msgid "New playlist"
 msgstr "Новый плейлист"
 
@@ -293,7 +293,7 @@ msgid "Title"
 msgstr "Заголовок"
 
 #: src/components/TrackListHeader.tsx:31
-#: src/routes/tracks.$trackID.tsx:268
+#: src/routes/tracks.$trackID.tsx:271
 msgid "Duration"
 msgstr "Длительность"
 
@@ -384,31 +384,31 @@ msgstr "Пустой плейлист"
 msgid "You can add tracks from the <0>library view</0>"
 msgstr "Вы можете добавить треки из <0>библиотечного представления</0>"
 
-#: src/routes/playlists.tsx:93
+#: src/routes/playlists.tsx:96
 msgid "Delete"
 msgstr "Удалить"
 
-#: src/routes/playlists.tsx:102
+#: src/routes/playlists.tsx:109
 msgid "Duplicate"
 msgstr "Создать копию"
 
-#: src/routes/playlists.tsx:110
+#: src/routes/playlists.tsx:117
 msgid "Export"
 msgstr "Экспортировать"
 
-#: src/routes/playlists.tsx:141
+#: src/routes/playlists.tsx:148
 msgid "You haven't created any playlist yet"
 msgstr "Вы пока не создали ни одного плейлиста"
 
-#: src/routes/playlists.tsx:145
+#: src/routes/playlists.tsx:152
 msgid "create one now"
 msgstr "создать сейчас"
 
-#: src/routes/playlists.tsx:154
+#: src/routes/playlists.tsx:161
 msgid "No playlist selected"
 msgstr "Плейлист не выбран"
 
-#: src/routes/playlists.tsx:171
+#: src/routes/playlists.tsx:178
 msgid "New Playlist"
 msgstr "Новый плейлист"
 
@@ -666,35 +666,35 @@ msgstr "Вы можете указать несколько жанров чер�
 msgid "Year"
 msgstr "Год"
 
-#: src/routes/tracks.$trackID.tsx:195
+#: src/routes/tracks.$trackID.tsx:198
 msgid "Track Nº"
 msgstr "Трек Nº"
 
-#: src/routes/tracks.$trackID.tsx:209
-#: src/routes/tracks.$trackID.tsx:241
+#: src/routes/tracks.$trackID.tsx:212
+#: src/routes/tracks.$trackID.tsx:244
 msgid "Of"
 msgstr "из"
 
-#: src/routes/tracks.$trackID.tsx:227
+#: src/routes/tracks.$trackID.tsx:230
 msgid "Disk Nº"
 msgstr "Диск Nº"
 
-#: src/routes/tracks.$trackID.tsx:258
+#: src/routes/tracks.$trackID.tsx:261
 msgid "Compilation"
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:259
+#: src/routes/tracks.$trackID.tsx:262
 msgid "Group this track with other tracks from the same compilation, regardless of the artist names."
 msgstr ""
 
-#: src/routes/tracks.$trackID.tsx:276
+#: src/routes/tracks.$trackID.tsx:279
 msgid "Path"
 msgstr "Путь"
 
-#: src/routes/tracks.$trackID.tsx:287
+#: src/routes/tracks.$trackID.tsx:290
 msgid "Save"
 msgstr "Сохранить"
 
-#: src/routes/tracks.$trackID.tsx:292
+#: src/routes/tracks.$trackID.tsx:295
 msgid "Clicking \"save\" will only update the library data, but will not save it to the original file."
 msgstr "После нажатия \"Сохранить\" обновятся лишь данные библиотеки, но в исходный файл не будет внесено изменений."
