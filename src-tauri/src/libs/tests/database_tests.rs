@@ -457,6 +457,60 @@ async fn test_playlists_db() {
 }
 
 #[tokio::test]
+async fn test_playlist_track_ids_are_deduplicated() {
+    let mut db = get_test_db().await;
+    db.insert_tracks(vec![sample_track_1(), sample_track_2(), sample_track_3()])
+        .await
+        .unwrap();
+
+    // create_playlist deduplicates duplicate track IDs (first occurrence wins)
+    let playlist = db
+        .create_playlist(
+            "Dedup Test".to_string(),
+            vec![
+                "1".to_string(),
+                "2".to_string(),
+                "1".to_string(),
+                "3".to_string(),
+                "2".to_string(),
+            ],
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        playlist.tracks,
+        vec!["1".to_string(), "2".to_string(), "3".to_string()]
+    );
+
+    // set_playlist_tracks also deduplicates
+    let updated = db
+        .set_playlist_tracks(
+            &playlist.id,
+            vec![
+                "3".to_string(),
+                "1".to_string(),
+                "3".to_string(),
+                "2".to_string(),
+                "1".to_string(),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        updated.tracks,
+        vec!["3".to_string(), "1".to_string(), "2".to_string()]
+    );
+
+    // Verify persistence: reading back from DB also shows deduplicated tracks
+    let fetched = db.get_playlist(&playlist.id).await.unwrap().unwrap();
+    assert_eq!(
+        fetched.tracks,
+        vec!["3".to_string(), "1".to_string(), "2".to_string()]
+    );
+}
+
+#[tokio::test]
 async fn test_remove_tracks_handles_empty_list_and_prunes_playlists() {
     let mut db = get_test_db().await;
     db.insert_tracks(vec![sample_track_1(), sample_track_2(), sample_track_3()])

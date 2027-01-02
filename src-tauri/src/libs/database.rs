@@ -551,7 +551,10 @@ impl DB {
         Ok(playlist)
     }
 
-    /** Create a playlist given a name and a set of track IDs */
+    /**
+     * Create a playlist given a name and a set of track IDs.
+     * Duplicate track IDs are deduplicated (first occurrence wins).
+     */
     pub async fn create_playlist(
         &mut self,
         name: String,
@@ -566,7 +569,7 @@ impl DB {
             id: uuid::Uuid::new_v4().to_string(),
             name,
             grouping_label,
-            tracks: tracks_ids,
+            tracks: tracks_ids.into_iter().unique().collect(),
             import_path: playlist_path,
         };
 
@@ -586,12 +589,17 @@ impl DB {
         Ok(playlist)
     }
 
-    /** Set the tracks of a playlist given its ID and tracks IDs */
+    /**
+     * Set the tracks of a playlist given its ID and tracks IDs.
+     * Duplicate track IDs are deduplicated (first occurrence wins).
+     */
     pub async fn set_playlist_tracks(
         &mut self,
         id: &String,
         tracks: Vec<String>,
     ) -> AnyResult<Playlist> {
+        let tracks: Vec<String> = tracks.into_iter().unique().collect();
+
         sqlx::query("UPDATE playlists SET tracks = ? WHERE id = ?")
             .bind(json!(&tracks))
             .bind(id)
@@ -821,6 +829,7 @@ impl DB {
                 let track_ids: Vec<String> = candidate_track_ids
                     .into_iter()
                     .filter(|id| existing_track_ids.contains(id))
+                    .unique()
                     .collect();
 
                 if track_ids.len() != track_paths.len() {
